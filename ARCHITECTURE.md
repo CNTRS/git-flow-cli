@@ -1,190 +1,298 @@
-# `gitflow` CLI — Documentation & Architecture Design
+# `gfc` (`git-flow-cli`) — Documentation & Architecture Design
 
 > **A CLI tool for branch strategy management built for humans and AI agents.**
 
-`gitflow` es un CLI ligero, determinista y semántico diseñado para abstraer la gestión de ramas en Git mediante múltiples estrategias (*Trunk-Based*, *Gitflow*, *Oneflow*, etc.). Su objetivo principal es ofrecer una interfaz interactiva de alta calidad (TUI) para desarrolladores humanos y una API no interactiva y estructurada (JSON) para sesiones de desarrollo agéntico con IA.
+`gfc` es un CLI ligero, determinista y semántico diseñado para abstraer la gestión de ramas en Git mediante múltiples estrategias (*Trunk-Based*, *Gitflow*, *Oneflow*, etc.). Su objetivo principal es ofrecer una interfaz interactiva de alta calidad (TUI) para desarrolladores humanos y una API no interactiva y estructurada (JSON) para sesiones de desarrollo agéntico con IA.
 
 ---
 
 ## 📄 Tabla de Contenidos
 
-1. [Filosofía y Misión](#1-filosof%C3%ADa-y-misi%C3%B3n)
+1. [Filosofía y Misión](#1-filosofía-y-misión)
 2. [Ecosistema de Convenciones y Naming](#2-ecosistema-de-convenciones-y-naming)
-3. [Manejo de Conflictos: El Patrón Continue/Abort](#3-manejo-de-conflictos-el-patr%C3%B3n-continueabort)
-4. [Estrategias de Ramas (Soportadas y Radar)](#4-estrategias-de-ramas-soportadas-y-radar)
+3. [Manejo de Conflictos: El Patrón `continue`/`abort`](#3-manejo-de-conflictos-el-patrón-continueabort)
+4. [Estrategias de Ramas y Motor de Pasos](#4-estrategias-de-ramas-y-motor-de-pasos)
 5. [Arquitectura del Sistema (Clean Architecture)](#5-arquitectura-del-sistema-clean-architecture)
-6. [Estructura del Proyecto y Stack Tecnológico](#6-estructura-del-proyecto-y-stack-tecnol%C3%B3gico)
-7. [API del CLI y Mapeo de Comandos](#7-api-del-cli-y-mapeo-de-comandos)
-8. [Integración con Agentes IA](#8-integraci%C3%B3n-con-agentes-ia)
+6. [Estructura del Proyecto y Stack Tecnológico](#6-estructura-del-proyecto-y-stack-tecnológico)
+7. [API del CLI y Contrato JSON](#7-api-del-cli-y-contrato-json)
+8. [Integración con Agentes IA](#8-integración-con-agentes-ia)
+9. [Plan de Implementación (Fases 0 a 6)](#9-plan-de-implementación-fases-0-a-6)
+10. [Roadmap y Siguientes Iteraciones](#10-roadmap-y-siguientes-iteraciones)
 
 ---
 
 ## 1. Filosofía y Misión
 
-El desarrollo asistido por IA requiere que los agentes puedan interactuar con el control de versiones de forma predecible sin quedarse bloqueados en prompts interactivos ni romper las reglas de git del equipo.
+El desarrollo asistido por IA requiere que los agentes puedan interactuar con el control de versiones de forma predecible sin quedarse bloqueados en prompts interactivos ni romper las reglas de Git del equipo.
 
 * **Human & Agent Dual UX:**
-* **Modo Humano:** Invocación interactiva mediante TUI rica (`@clack/prompts`).
-* **Modo Agente:** Invocación no interactiva mediante flags (`--json`, `--yes`), garantizando salidas en JSON parseables con *exit codes* estándar.
-
-
-* **Abstracción Semántica:** Reemplaza secuencias de comandos de Git propensas a errores por intenciones explícitas (ej. `gitflow feature finish`).
-* **Cero efectos secundarios impredecibles:** Ante errores o conflictos, el CLI guarda su estado de forma atómica y permite reanudar el flujo sin dejar el repositorio en un estado inconsistente.
+  * **Modo Humano:** Invocación interactiva mediante TUI rica (`@clack/prompts`) cuando se ejecuta en una TTY sin flags de automatización.
+  * **Modo No Interactivo / Agente:** Se activa explícitamente con `--yes` (`-y`) o `--json`, y **automáticamente** cuando no hay TTY (`!process.stdin.isTTY || !process.stdout.isTTY`) o `CI=true`. En este modo nunca se abren prompts interactivos: se aceptan confirmaciones/defaults cuando existen y se falla con `exitCode: 1` (`MISSING_REQUIRED_ARGUMENT`) si falta un dato obligatorio sin default.
+* **Abstracción Semántica:** Reemplaza secuencias de comandos de Git propensas a errores por intenciones explícitas (ej. `gfc feature finish`).
+* **Local-First y Cero Efectos Secundarios Impredecibles:**
+  * El CLI opera localmente por defecto (no hace `fetch`, `pull` ni `push` automáticos), evitando fallos de red/credenciales o envíos no revisados.
+  * Ante conflictos, persiste su estado de forma atómica y permite reanudar (`gfc continue`) o revertir completamente la operación (`gfc abort`) sin dejar el repositorio en un estado inconsistente.
+* **Separación estricta `stdout` / `stderr`:** Con `--json`, `stdout` emite **exclusivamente** el objeto JSON final válido. Cualquier traza o diagnóstico (`--verbose`, warnings) se escribe en `stderr`.
 
 ---
 
 ## 2. Ecosistema de Convenciones y Naming
 
-| Elemento | Convención | Descripción |
+| Elemento | Convención | Resolución / Descripción |
 | --- | --- | --- |
-| **Comando CLI** | `gitflow` | Nombre del ejecutable local para máxima ergonomía en la terminal. |
-| **Repositorio** | `git-flow-cli` | Nombre del repositorio de código en GitHub/GitLab. |
-| **Config. de Proyecto** | `.gitflow` | Archivo JSON/RC en la raíz del proyecto para definir la estrategia activa y los prefijos. |
-| **Estado Interno** | `.git/flow-state` | Archivo plano temporal para persistir flujos interrumpidos por conflictos de merge/rebase. |
+| **Comando CLI** | `gfc` | Nombre corto del ejecutable, agnóstico a la estrategia configurada. |
+| **Repositorio / Paquete** | `git-flow-cli` | Nombre del repositorio de código y paquete base (expone `"bin": { "gfc": "./dist/cli.js" }`). |
+| **Config. de Proyecto** | `.gfc.json` | Archivo JSON en la raíz del working tree, resuelto mediante `git rev-parse --show-toplevel`. |
+| **Estado Interno** | `gfc-state` | Archivo JSON temporal resuelto mediante `git rev-parse --git-path gfc-state` (compatible con repos normales, `git worktree`, submódulos y ejecución desde subdirectorios). Escrito de forma atómica (archivo temporal en el mismo directorio + `rename`). |
+| **Agent Skill** | `skills/gfc/` | Skill estándar empaquetado para agentes IA. |
 
-### Ejemplo de Archivo de Configuración (`.gitflow`):
+### Schema de Configuración (`.gfc.json`)
 
+El archivo `.gfc.json` se valida con **Zod** mediante una **unión discriminada por `strategy`**, garantizando que cada estrategia solo admita los campos que tienen sentido para ella.
+
+| Campo | `trunk` | `gitflow` | `oneflow` | Descripción / Default |
+| --- | --- | --- | --- | --- |
+| `version` | Obligatorio | Obligatorio | Obligatorio | Versión del esquema (`1`). Permite migraciones futuras. |
+| `strategy` | `"trunk"` | `"gitflow"` | `"oneflow"` | Discriminador de la estrategia activa. |
+| `mainBranch` | Obligatorio | Obligatorio | Obligatorio | Rama principal (default `"main"`). |
+| `developBranch` | ❌ No aplica | Obligatorio | ❌ No aplica | Rama de integración continua (default `"develop"`). |
+| `prefixes.feature` | Opcional | Opcional | Opcional | Prefijo para ramas feature (default `"feature/"`). |
+| `prefixes.hotfix` | Opcional | Opcional | Opcional | Prefijo para ramas hotfix (default `"hotfix/"`). |
+| `prefixes.release` | ❌ No aplica | Opcional | Opcional | Prefijo para ramas release (default `"release/"`). |
+| `versionTagPrefix` | ❌ No aplica | Opcional | Opcional | Prefijo para tags de versión en `release`/`hotfix` (default `"v"`). |
+| `deleteBranchOnFinish` | Opcional | Opcional | Opcional | Si se borra la rama local tras finalizar (default `true`; sobreescribible con `--keep`). |
+
+#### Ejemplos de `.gfc.json` por estrategia
+
+**Trunk-Based:**
 ```json
 {
+  "version": 1,
   "strategy": "trunk",
   "mainBranch": "main",
-  "developBranch": "dev",
-  "prefix": {
+  "prefixes": {
+    "feature": "feature/",
+    "hotfix": "hotfix/"
+  },
+  "deleteBranchOnFinish": true
+}
+```
+
+**Gitflow:**
+```json
+{
+  "version": 1,
+  "strategy": "gitflow",
+  "mainBranch": "main",
+  "developBranch": "develop",
+  "prefixes": {
     "feature": "feature/",
     "hotfix": "hotfix/",
     "release": "release/"
-  }
+  },
+  "versionTagPrefix": "v",
+  "deleteBranchOnFinish": true
 }
+```
 
+**Oneflow:**
+```json
+{
+  "version": 1,
+  "strategy": "oneflow",
+  "mainBranch": "main",
+  "prefixes": {
+    "feature": "feature/",
+    "hotfix": "hotfix/",
+    "release": "release/"
+  },
+  "versionTagPrefix": "v",
+  "deleteBranchOnFinish": true
+}
 ```
 
 ---
 
 ## 3. Manejo de Conflictos: El Patrón `continue`/`abort`
 
-Cuando una operación de fusión o rebase genera conflictos, **el CLI no revierte la operación automáticamente ni la da por terminada**, delegando la resolución en el entorno (IDE o Agente IA) y permitiendo continuar el flujo metodológico.
+Cuando una operación de integración genera conflictos, **el CLI no revierte la operación automáticamente ni la da por terminada**, delegando la resolución en el entorno (IDE o Agente IA) y permitiendo continuar o abortar limpiamente el flujo completo.
 
-```
- [gitflow feature finish]
-            │
-            ▼
+```text
+ [gfc feature finish]
+           │
+           ▼
+   ¿Working tree limpio? ── NO ──► Exit Code 1 (DIRTY_WORKING_TREE)
+           │ SÍ
+           ▼
+   Guarda snapshots (SHAs previos) y ejecuta pasos del Step Runner
+           │
+           ▼
    ¿Hay conflictos de Merge?
-            │
-            ├── NO ──► Finaliza el flujo con éxito (Exit Code: 0)
-            │
-            └── SÍ ──► 1. Guarda estado temporal en .git/flow-state
-                       2. Sale con Exit Code 2 e informa de los archivos en conflicto
-                       3. Deja el repositorio en estado "MERGING"
+           │
+           ├── NO ──► Completa todos los pasos y elimina estado (Exit Code: 0)
+           │
+           └── SÍ ──► 1. Guarda estado atómicamente vía `git rev-parse --git-path gfc-state`
+                      2. Sale con Exit Code 2 e informa de los archivos en conflicto
+                      3. Deja el repositorio en estado "MERGING"
                                     │
                                     ▼
                      El Usuario o la IA resuelve los conflictos
-                     en los archivos y hace "git add ."
+                     en los archivos y hace `git add <files>`
                                     │
                                     ▼
-                    [gitflow continue]   o   [gitflow abort]
-
+                    [gfc continue]   o   [gfc abort]
 ```
 
-### Estructura de `.git/flow-state`:
+### Estructura de `gfc-state`
+
+Pensada desde el inicio para flujos multi-paso (como `release finish` o `hotfix finish` en Gitflow, donde puede haber conflictos tanto en el 1.º merge a `main` como en el 2.º back-merge a `develop`) y rollback íntegro:
 
 ```json
 {
-  "pendingAction": "FEATURE_FINISH",
+  "version": 1,
+  "pendingAction": "HOTFIX_FINISH",
   "strategy": "gitflow",
-  "branch": "feature/auth-jwt",
-  "targetBranch": "develop",
+  "workBranch": "hotfix/1.2.1",
+  "originalBranch": "hotfix/1.2.1",
+  "operation": "MERGE",
+  "tagName": "v1.2.1",
+  "snapshots": {
+    "main": "a1b2c3d4e5f6...",
+    "develop": "f6e5d4c3b2a1..."
+  },
+  "completedSteps": [
+    { "type": "MERGE", "targetBranch": "main" },
+    { "type": "CREATE_TAG", "tagName": "v1.2.1" }
+  ],
   "remainingSteps": [
-    "MERGE_TO_DEVELOP",
-    "DELETE_LOCAL_BRANCH"
+    { "type": "MERGE", "targetBranch": "develop" },
+    { "type": "DELETE_LOCAL_BRANCH", "branch": "hotfix/1.2.1" }
   ]
 }
-
 ```
+
+*(El campo `operation` soporta `"MERGE"` en el MVP y queda preparado para `"SQUASH"` y `"REBASE"` en futuras iteraciones).*
+
+### Semántica de `gfc abort` (Rollback Completo)
+
+Para garantizar consistencia total incluso en flujos multi-paso:
+1. Si hay un merge en curso (`MERGE_HEAD`), ejecuta `git merge --abort`.
+2. Restaura todas las ramas modificadas a sus SHAs originales guardados en `snapshots`.
+3. Elimina el tag local `tagName` si figura en `completedSteps`.
+4. Vuelve a `originalBranch` y elimina `gfc-state`.
+
+### Reconciliación con Operaciones Manuales en Git
+
+* **`gfc continue` con conflictos pendientes:** Verifica `git diff --name-only --diff-filter=U`. Si aún quedan archivos sin resolver, no commitea y devuelve de nuevo `exitCode: 2` (`CONFLICT`) con la lista actualizada.
+* **`gfc continue` tras `git commit` manual:** Si el usuario ya resolvió y commiteó el merge a mano (`MERGE_HEAD` ya no existe), `continue` lo detecta, marca ese paso como completado y continúa con el resto de `remainingSteps`.
+* **Estado huérfano (`staleFlow`):** Si el usuario ejecutó `git merge --abort` manualmente dejando `gfc-state` en disco, `gfc status` lo detecta (`staleFlow: true`) y sugiere `gfc abort` para limpiar el estado.
 
 ---
 
-## 4. Estrategias de Ramas (Soportadas y Radar)
+## 4. Estrategias de Ramas y Motor de Pasos
 
-El motor utiliza el patrón **Strategy** para definir cómo se comportan las ramas según el modelo activo.
+El motor combina el patrón **Strategy** con un **Step Runner declarativo** (`FlowStep[]`). Las estrategias no ejecutan comandos de Git directamente: validan el contexto y devuelven un plan ordenado de pasos (`MERGE`, `CREATE_TAG`, `DELETE_LOCAL_BRANCH`). Los casos de uso (`FinishWorkUseCase`, `ContinueUseCase`, `AbortUseCase`) ejecutan, reanudan o revierten esos pasos de forma genérica.
 
-### A. Soportadas Inicialmente (Fase 1)
+### Matriz de Estrategias Soportadas (Fase 1)
 
-1. **Trunk-Based:** Desarrollo en ramas cortas (`feature/*`) que nacen y mueren directamente en `main`.
-2. **Gitflow:** Dos ramas duraderas (`main` y `develop`) con ramas secundarias de `feature`, `release` y `hotfix`.
-3. **Oneflow:** Alternativa simplificada a Gitflow con una única rama duradera (`main`) y ramas de soporte efímeras.
+*Todas las operaciones son local-first, usan `git merge --no-ff` por defecto y requieren un working tree limpio.*
+*`finish` actúa **únicamente sobre la rama actual**; si la rama actual no corresponde al tipo solicitado (ej. ejecutar `gfc release finish` estando en `feature/auth`), devuelve `exitCode: 1` (`BRANCH_TYPE_MISMATCH`).*
 
-### B. Radar de Futuras Iteraciones
+| Estrategia | Tipo | Nace desde | `finish` integra en (orden de pasos) | Crea tag |
+| --- | --- | --- | --- | --- |
+| **Trunk-Based** | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
+| **Trunk-Based** | `hotfix` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
+| **Trunk-Based** | `release` | ❌ No soportado (`UNSUPPORTED_WORK_TYPE`) | — | — |
+| **Gitflow** | `feature` | `develop` | `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | No |
+| **Gitflow** | `release` | `develop` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | Sí (`<tagPrefix><version>`) |
+| **Gitflow** | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | Sí (`<tagPrefix><version>`) |
+| **Oneflow** | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
+| **Oneflow** | `release` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | Sí (`<tagPrefix><version>`) |
+| **Oneflow** | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | Sí (`<tagPrefix><version>`) |
 
-* **GitHub Flow:** Integración directa en `main` mediante Pull Requests.
-* **GitLab Flow:** Flujo guiado por versiones o vinculación a entornos de despliegue.
-* **Environment Branching (ENV):** Las ramas representan entornos físicos (`dev`, `staging`, `prod`). Incluirá el subcomando `gitflow promote`.
+*(Nota: el paso `DELETE_LOCAL_BRANCH` se omite si `deleteBranchOnFinish: false` en `.gfc.json` o si se pasa el flag `--keep`).*
 
 ---
 
 ## 5. Arquitectura del Sistema (Clean Architecture)
 
-El proyecto está diseñado bajo principios de Clean Architecture / Arquitectura Hexagonal para aislar la lógica del negocio de los comandos de Git subyacentes.
+El proyecto sigue Clean Architecture / Arquitectura Hexagonal con inversión de dependencias estricta: `domain/` y `application/` definen los puertos y nunca importan nada de `infrastructure/` ni `ui/`.
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                      INTERFACE LAYER                    │
+```text
+┌──────────────────────────────────────────────────────────┐
+│                     INTERFACE LAYER                      │
 │   ┌───────────────────────────┐ ┌────────────────────┐   │
-│   │   Interactive TUI (Clack) │ │   CLI Flags/Args   │   │
+│   │   Interactive TUI (Clack) │ │ CLI Flags & Schema │   │
 │   └─────────────┬─────────────┘ └─────────┬──────────┘   │
-└─────────────────┼─────────────────────────┼─────────────┘
+└─────────────────┼─────────────────────────┼──────────────┘
                   │                         │
-┌─────────────────▼─────────────────────────▼─────────────┐
-│                      APPLICATION LAYER                  │
-│   ┌─────────────────────────────────────────────────┐   │
-│   │  Use Cases (StartFeature, FinishHotfix, etc.)   │   │
-│   └─────────────┬───────────────────────────┬───────┘   │
-└─────────────────┼───────────────────────────┼───────────┘
-                  │                           │
-┌─────────────────▼───────────────────────────▼───────────┐
-│                       DOMAIN LAYER                      │
-│   ┌──────────────────────────┐ ┌────────────────────┐   │
-│   │  GitStrategy Engine      │ │ Config / State     │   │
-│   └──────────────────────────┘ └────────────────────┘   │
-└─────────────────▲───────────────────────────▲───────────┘
-                  │                           │
-┌─────────────────┴───────────────────────────┴───────────┐
-│                    INFRASTRUCTURE LAYER                 │
-│   ┌──────────────────────────┐ ┌────────────────────┐   │
-│   │   GitAdapter (execa)     │ │ ConfigRepo (FS)    │   │
-│   └──────────────────────────┘ └────────────────────┘   │
-└─────────────────────────────────────────────────────────┘
-
+┌─────────────────▼─────────────────────────▼──────────────┐
+│                    APPLICATION LAYER                     │
+│   ┌───────────────────────────┐ ┌────────────────────┐   │
+│   │ Use Cases + Step Runner   │ │ Ports (Interfaces) │   │
+│   └─────────────┬─────────────┘ └─────────▲──────────┘   │
+└─────────────────┼─────────────────────────┼──────────────┘
+                  │                         │
+┌─────────────────▼─────────────┐           │
+│         DOMAIN LAYER          │           │
+│   ┌───────────────────────┐   │           │
+│   │ Strategies + Models   │   │           │
+│   │ + ErrorCode Catalog   │   │           │
+│   └───────────────────────┘   │           │
+└───────────────────────────────┘           │
+                                            │
+┌───────────────────────────────────────────┴──────────────┐
+│                   INFRASTRUCTURE LAYER                   │
+│   ┌───────────────────────────┐ ┌────────────────────┐   │
+│   │    GitAdapter (execa)     │ │ Config/State Repos │   │
+│   └───────────────────────────┘ └────────────────────┘   │
+└──────────────────────────────────────────────────────────┘
 ```
+
+### Seguridad y Robustez en `GitAdapter`
+
+* Invocación de `execa('git', [...args])` siempre con argumentos en array (nunca `shell: true`) y separador `--` antes de nombres de ramas o rutas.
+* Validación previa de nombres de rama con `git check-ref-format --branch`.
+* Cero addons nativos C++ en dependencias para garantizar portabilidad total y compatibilidad futura con compilación a binario standalone.
 
 ---
 
 ## 6. Estructura del Proyecto y Stack Tecnológico
 
-### Stack Tecnológico (2026 Ready)
+### Stack Tecnológico
 
-* **Runtime / Lenguaje:** Node.js + TypeScript.
-* **Bundler:** `tsdown` (Basado en Rolldown/Oxc para compilación ultra-rápida y tipos `.d.ts`).
+* **Runtime / Package Manager:** Node.js `>= 24` (ESM `"type": "module"`) + `pnpm` + TypeScript.
+* **Bundler:** `tsdown` (basado en Rolldown/Oxc para bundle autocontenido en `dist/cli.js`).
+* **Validación y Esquemas:** `zod` (v4, con `z.toJSONSchema()` nativo para generar `--describe` desde la misma fuente de verdad).
 * **Linter & Formatter:** `biome`.
-* **Testing Framework:** `vitest` (TDD-friendly).
-* **CLI Engine:** `commander` (parsing de flags/args) + `@clack/prompts` (TUI).
-* **Git Operations:** `execa` (ejecución asíncrona de comandos de sistema).
+* **Testing Framework:** `vitest` (unitarios, integración con repos Git temporales y tests de contrato).
+* **CLI Engine:** `commander` + `@clack/prompts`.
+* **Git Operations:** `execa`.
 
-### Estructura de Archivos:
+### Estructura de Archivos
 
 ```text
 git-flow-cli/
 ├── src/
-│   ├── domain/                         # Modelos e Interfaces del Dominio
-│   │   ├── config.model.ts
-│   │   ├── flow-state.model.ts
+│   ├── domain/                         # Modelos, Schemas Zod, Errores y Estrategias
+│   │   ├── config.model.ts             # Unión discriminada Zod para .gfc.json
+│   │   ├── flow-state.model.ts         # Schema Zod de gfc-state y FlowStep
+│   │   ├── errors.ts                   # Catálogo cerrado de errorCode y AppError
 │   │   └── strategy/
 │   │       ├── git-strategy.interface.ts
+│   │       ├── strategy.factory.ts
 │   │       ├── trunk.strategy.ts
 │   │       ├── gitflow.strategy.ts
 │   │       └── oneflow.strategy.ts
 │   │
-│   ├── application/                    # Casos de Uso
+│   ├── application/                    # Casos de Uso, Step Runner y Puertos
+│   │   ├── ports/
+│   │   │   ├── git.port.ts
+│   │   │   ├── config.repository.port.ts
+│   │   │   └── state.repository.port.ts
+│   │   ├── step-runner.ts
 │   │   ├── init.use-case.ts
+│   │   ├── status.use-case.ts
 │   │   ├── start-work.use-case.ts
 │   │   ├── finish-work.use-case.ts
 │   │   ├── continue.use-case.ts
@@ -192,275 +300,330 @@ git-flow-cli/
 │   │
 │   ├── infrastructure/                 # Adaptadores de Entrada/Salida
 │   │   ├── git/
-│   │   │   ├── git.adapter.ts
-│   │   │   └── git.interface.ts
+│   │   │   └── git.adapter.ts
 │   │   └── config/
 │   │       ├── config.repository.ts
 │   │       └── state.repository.ts
 │   │
-│   └── ui/                             # Capa de Presentación
-│       ├── cli.ts                      # Parser principal
-│       ├── formatters/                 # Output JSON / Text
-│       └── prompts/                    # TUI de Clack
+│   └── ui/                             # Capa de Presentación y Contrato CLI
+│       ├── cli.ts                      # Parser principal (commander) + --describe
+│       ├── command-registry.ts         # Fuente única de verdad de comandos y schemas
+│       ├── formatters/
+│       │   ├── json.formatter.ts
+│       │   └── text.formatter.ts
+│       └── prompts/                    # Flujos TUI con @clack/prompts
 │
+├── skills/
+│   └── gfc/
+│       ├── SKILL.md
+│       └── references/
+│           └── COMMANDS.md
 ├── tests/
 │   ├── unit/
-│   └── integration/
+│   ├── integration/
+│   └── contract/
+├── AI.md
 ├── .gitignore
-├── .gitflow
 ├── biome.json
 ├── package.json
+├── tsconfig.json
 ├── tsdown.config.ts
+├── vitest.config.ts
 └── README.md
-
 ```
 
 ---
 
-## 7. API del CLI y Mapeo de Comandos
+## 7. API del CLI y Contrato JSON
+
+### Flags Globales
+
+| Flag | Alias | Descripción |
+| --- | --- | --- |
+| `--json` | — | Salida estrictamente en JSON por `stdout`. Implica modo no interactivo. |
+| `--yes` | `-y` | Modo no interactivo: acepta confirmaciones y valores por defecto; falla si falta un argumento obligatorio. |
+| `--describe` | — | Imprime el esquema JSON completo de la API del CLI y sale con código `0`. |
 
 ### Comandos Generales
 
-| Comando | Descripción | Flags Destacados |
-| --- | --- | --- |
-| `gitflow init` | Inicializa o cambia la configuración `.gitflow` | `--strategy <type>`, `--json` |
-| `gitflow status` | Devuelve el estado actual, estrategia activa y acción sugerida | `--json` |
-| `gitflow continue` | Reanuda un flujo interrumpido tras resolver conflictos | `--json` |
-| `gitflow abort` | Cancela una operación con conflictos y vuelve al estado previo | `--json` |
+| Comando | Descripción | Flags Específicos | Exit Codes |
+| --- | --- | --- | --- |
+| `gfc init` | Inicializa o actualiza `.gfc.json` | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches` | `0`, `1` |
+| `gfc status` | Devuelve estrategia activa, rama actual, estado del working tree, flujo pendiente y acción recomendada | — | `0`, `1` |
+| `gfc continue` | Reanuda un flujo interrumpido tras resolver conflictos | — | `0`, `1`, `2` |
+| `gfc abort` | Cancela un flujo interrumpido y revierte ramas/tags mediante `snapshots` | — | `0`, `1` |
 
 ### Gestión de Tareas (`feature`, `hotfix`, `release`)
 
 ```bash
-# Iniciar una nueva tarea (Interactivo o Agéntico)
-gitflow feature start [name] [--no-interactive] [--json]
-gitflow hotfix start [version] [--no-interactive] [--json]
+# Iniciar una nueva rama de trabajo
+gfc feature start <name> [--json] [-y]
+gfc hotfix start <version> [--json] [-y]
+gfc release start <version> [--json] [-y]
 
-# Finalizar la tarea activa
-gitflow feature finish [--json]
-gitflow hotfix finish [--json]
-
+# Finalizar la rama de trabajo actual (debe coincidir con el tipo indicado)
+gfc feature finish [--keep] [--json] [-y]
+gfc hotfix finish [--keep] [--json] [-y]
+gfc release finish [--keep] [--json] [-y]
 ```
 
-### Respuestas JSON para Agentes de IA (`--json`)
+* `start` solo devuelve `exitCode` `0` (`SUCCESS`) o `1` (`ERROR`). Nunca produce `2` (`CONFLICT`).
+* `finish` y `continue` pueden devolver `0` (`SUCCESS`), `1` (`ERROR`) o `2` (`CONFLICT`).
 
-#### Respuesta con éxito:
+### Catálogo de `errorCode` (`exitCode: 1`)
 
+| `errorCode` | Cuándo ocurre |
+| --- | --- |
+| `NOT_A_GIT_REPO` | El directorio actual no pertenece a un repositorio Git. |
+| `NOT_INITIALIZED` | No existe `.gfc.json` en la raíz del repositorio. |
+| `INVALID_CONFIG` | `.gfc.json` no cumple el schema Zod de la estrategia. |
+| `DIRTY_WORKING_TREE` | Existen cambios tracked sin commitear antes de `start`/`finish`. |
+| `FLOW_IN_PROGRESS` | Se intenta iniciar o finalizar una rama habiendo un `gfc-state` pendiente. |
+| `NO_FLOW_IN_PROGRESS` | Se invoca `continue` o `abort` sin ningún flujo activo. |
+| `STALE_FLOW_STATE` | Existe `gfc-state` pero Git no está en conflicto ni completó el paso (ej. `git merge --abort` manual). |
+| `BRANCH_ALREADY_EXISTS` | La rama que se intenta crear ya existe. |
+| `BRANCH_NOT_FOUND` | La rama base o destino configurada no existe en el repo. |
+| `BRANCH_TYPE_MISMATCH` | La rama actual no coincide con el tipo del comando `finish` ejecutado. |
+| `UNSUPPORTED_WORK_TYPE` | La estrategia activa no soporta ese tipo de trabajo (ej. `release` en `trunk`). |
+| `INVALID_BRANCH_NAME` | El nombre no pasa `git check-ref-format --branch`. |
+| `MISSING_REQUIRED_ARGUMENT` | Falta un argumento o flag obligatorio en modo no interactivo. |
+| `GIT_COMMAND_FAILED` | Error inesperado al ejecutar un subcomando de Git. |
+
+### Ejemplos de Respuestas JSON (`--json`)
+
+#### `gfc init --strategy gitflow --json` (`exitCode: 0`)
+```json
+{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "INIT",
+  "configPath": ".gfc.json",
+  "strategy": "gitflow",
+  "message": "Initialized .gfc.json with strategy 'gitflow'."
+}
+```
+
+#### `gfc status --json` (`exitCode: 0`)
+```json
+{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "STATUS",
+  "initialized": true,
+  "strategy": "gitflow",
+  "currentBranch": "feature/auth-jwt",
+  "workType": "feature",
+  "isDirty": false,
+  "pendingFlow": null,
+  "staleFlow": false,
+  "recommendedAction": "gfc feature finish --json"
+}
+```
+
+#### `gfc feature start auth-jwt --json` (`exitCode: 0`)
+```json
+{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "FEATURE_START",
+  "strategy": "trunk",
+  "baseBranch": "main",
+  "currentBranch": "feature/auth-jwt",
+  "message": "Created and switched to branch 'feature/auth-jwt' from 'main'."
+}
+```
+
+#### `gfc feature finish --json` (`exitCode: 0`)
 ```json
 {
   "status": "SUCCESS",
   "exitCode": 0,
   "action": "FEATURE_FINISH",
   "currentBranch": "main",
-  "message": "Successfully merged feature/auth-jwt into main and deleted local branch."
+  "deletedBranch": "feature/auth-jwt",
+  "message": "Merged 'feature/auth-jwt' into 'main' and deleted local branch."
 }
-
 ```
 
-#### Respuesta con conflicto de Merge:
-
+#### Conflicto en `finish` o `continue` (`exitCode: 2`)
 ```json
 {
   "status": "CONFLICT",
   "exitCode": 2,
-  "pendingStateFile": ".git/flow-state",
+  "action": "HOTFIX_FINISH",
+  "pendingStateFile": ".git/gfc-state",
   "conflictedFiles": [
     "src/auth.ts",
     "package.json"
   ],
-  "message": "Merge conflicts detected. Resolve conflicts, stage files, and run 'gitflow continue'.",
-  "recommendedAction": "gitflow continue"
+  "completedSteps": ["MERGE:main", "CREATE_TAG:v1.2.1"],
+  "remainingSteps": ["MERGE:develop", "DELETE_LOCAL_BRANCH:hotfix/1.2.1"],
+  "message": "Merge conflicts detected while merging into 'develop'. Resolve conflicts, stage files, and run 'gfc continue --json'.",
+  "recommendedAction": "gfc continue --json"
 }
+```
 
+#### `gfc abort --json` (`exitCode: 0`)
+```json
+{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "ABORT",
+  "abortedAction": "HOTFIX_FINISH",
+  "currentBranch": "hotfix/1.2.1",
+  "restoredBranches": ["main", "develop"],
+  "removedTag": "v1.2.1",
+  "message": "Aborted 'HOTFIX_FINISH' and restored repository to its previous state."
+}
+```
+
+#### Respuesta de Error (`exitCode: 1`)
+```json
+{
+  "status": "ERROR",
+  "exitCode": 1,
+  "errorCode": "BRANCH_TYPE_MISMATCH",
+  "message": "Current branch 'feature/auth-jwt' is not a 'release' branch.",
+  "recommendedAction": "gfc feature finish --json"
+}
 ```
 
 ---
 
 ## 8. Integración con Agentes IA
 
-El CLI está diseñado para ser utilizado tanto por humanos como por agentes de IA. Para maximizar la usabilidad agéntica minimizando el consumo de tokens, se definen tres mecanismos complementarios que cubren distintos perfiles de descubrimiento y ejecución.
+Para maximizar la usabilidad agéntica minimizando el consumo de tokens y evitando *drift* entre documentación y código, los tres mecanismos de descubrimiento se alimentan o validan contra la misma definición declarativa (`src/ui/command-registry.ts` + Zod).
 
 | Capa | Mecanismo | Descubrimiento | Tokens | Universal |
 | --- | --- | --- | --- | --- |
 | 1 | `AI.md` | Lectura única al iniciar la sesión | ~2-3 llamadas | ✅ |
-| 2 | `--describe` | Llamada dinámica al API | 1 llamada | ✅ |
-| 3 | Agent Skill (`SKILL.md`) | Progressive disclosure nativo | ~100 tokens hasta activación | ✅ |
-
----
+| 2 | `--describe` | Llamada dinámica al API (preferido) | 1 llamada | ✅ |
+| 3 | Agent Skill (`skills/gfc/SKILL.md`) | Progressive disclosure nativo | ~100 tokens hasta activación | ✅ |
 
 ### 8.1 Capa 1 — `AI.md` (Referencia Rápida Universal)
 
-Archivo plano en la raíz del proyecto (`/AI.md`) que cualquier agente IA puede leer en 1-2 llamadas para comprender el uso completo del CLI.
-
-**Propósito:** Ofrecer un punto de entrada único, sin dependencias de herramientas, que describa de forma explícita:
-
-- Lista completa de comandos con sus argumentos y flags.
-- Códigos de salida (`exitCode`) y su significado.
-- Estructura exacta de cada respuesta JSON (`SUCCESS`, `CONFLICT`, `ERROR`).
-- Protocolo de interacción paso a paso para el agente.
-- Ejemplos completos de ciclo de vida (`init → start → finish → continue`).
-
-**Formato:** Markdown plano, aproximadamente 80-100 líneas. Sin YAML frontmatter ni estructura compleja. Cualquier agente con acceso de lectura al repositorio puede ingerirlo directamente.
-
-**Convención para el agente:** Leer `AI.md` al inicio de la sesión y seguir estrictamente el protocolo descrito (uso de `--json`, comprobación de `exitCode`, manejo de conflictos).
-
----
+Archivo plano en la raíz del proyecto (`/AI.md`, ~80-100 líneas, Markdown sin frontmatter) con comandos, `exitCode`, catálogo de `errorCode`, protocolo paso a paso y ejemplos de ciclo de vida.
 
 ### 8.2 Capa 2 — Flag `--describe` (Descubrimiento Dinámico)
 
-Flag global que serializa el árbol completo de comandos de `commander` a un JSON estructurado, permitiendo al agente descubrir la API en tiempo de ejecución sin depender de documentación estática.
+Flag global que serializa `command-registry.ts` y los JSON Schemas derivados de Zod (`z.toJSONSchema()`) describiendo el **contrato no interactivo (agéntico)**:
 
-**Comportamiento:**
-
+```bash
+gfc --describe
 ```
-gitflow --describe
-```
-
-**Respuesta JSON:**
 
 ```json
 {
-  "tool": "gitflow",
+  "tool": "gfc",
   "version": "0.1.0",
   "description": "CLI tool for branch strategy management",
   "globalFlags": [
-    { "name": "json", "type": "boolean", "description": "Output responses as JSON" },
-    { "name": "yes", "type": "boolean", "description": "Skip all confirmation prompts" },
+    { "name": "json", "type": "boolean", "description": "Output responses as JSON (implies non-interactive)" },
+    { "name": "yes", "alias": "y", "type": "boolean", "description": "Skip confirmation prompts and use defaults" },
     { "name": "describe", "type": "boolean", "description": "Print this API specification" }
   ],
   "commands": [
     {
       "name": "init",
-      "description": "Initialize or change the .gitflow configuration",
+      "description": "Initialize or update the .gfc.json configuration",
       "args": [],
       "flags": [
-        { "name": "strategy", "type": "string", "values": ["trunk", "gitflow", "oneflow"], "required": true },
-        { "name": "json", "type": "boolean" }
+        { "name": "strategy", "type": "string", "values": ["trunk", "gitflow", "oneflow"], "required": true }
       ],
       "exitCodes": {
-        "0": { "status": "SUCCESS", "schema": { "type": "object", "properties": { "status": { "const": "SUCCESS" }, "exitCode": { "const": 0 }, "message": { "type": "string" } } } },
-        "1": { "status": "ERROR", "schema": { "type": "object", "properties": { "status": { "const": "ERROR" }, "exitCode": { "const": 1 }, "message": { "type": "string" } } } }
+        "0": { "status": "SUCCESS", "schema": { "...": "generated from Zod" } },
+        "1": { "status": "ERROR", "schema": { "...": "generated from Zod" } }
       }
     },
     {
       "name": "feature start",
-      "description": "Start a new feature branch from the base branch",
+      "description": "Start a new feature branch from the strategy base branch",
       "args": [
         { "name": "name", "required": true, "type": "string" }
       ],
+      "flags": [],
+      "exitCodes": {
+        "0": { "status": "SUCCESS", "schema": { "...": "generated from Zod" } },
+        "1": { "status": "ERROR", "schema": { "...": "generated from Zod" } }
+      }
+    },
+    {
+      "name": "feature finish",
+      "description": "Finish the current feature branch according to the active strategy",
+      "args": [],
       "flags": [
-        { "name": "no-interactive", "type": "boolean", "description": "Skip interactive prompts" },
-        { "name": "json", "type": "boolean" }
+        { "name": "keep", "type": "boolean", "description": "Keep local branch after merging" }
       ],
       "exitCodes": {
-        "0": { "status": "SUCCESS", "schema": { ... } },
-        "1": { "status": "ERROR", "schema": { ... } },
-        "2": { "status": "CONFLICT", "schema": { ... } }
+        "0": { "status": "SUCCESS", "schema": { "...": "generated from Zod" } },
+        "1": { "status": "ERROR", "schema": { "...": "generated from Zod" } },
+        "2": { "status": "CONFLICT", "schema": { "...": "generated from Zod" } }
       }
     }
   ]
 }
 ```
 
-**Propósito:** El agente realiza una única llamada a `--describe` al inicio de la sesión para obtener el esquema completo de la API. Esto permite:
+### 8.3 Capa 3 — Agent Skill (`skills/gfc/SKILL.md`)
 
-- Descubrir comandos, argumentos y flags sin hardcodear rutas.
-- Obtener los JSON Schema de cada respuesta posible (`exitCode`).
-- Adaptarse automáticamente a distintas versiones del CLI.
+Skill empaquetado según el estándar abierto [Agent Skills](https://agentskills.io/specification):
 
-**Convención para el agente:** Si el CLI soporta `--describe`, es el mecanismo preferido sobre la lectura de `AI.md`. En caso de no estar disponible (versión antigua), leer `AI.md` como fallback.
-
----
-
-### 8.3 Capa 3 — Agent Skill (`skills/gitflow-cli/SKILL.md`)
-
-Skill empaquetado según el estándar abierto [Agent Skills](https://agentskills.io/specification), compatible con Claude Code, OpenAI Codex CLI, Gemini CLI, OpenCode, Cursor, GitHub Copilot, y más de 30 herramientas.
-
-**Ubicación dentro del repositorio:**
-
-```
+```text
 skills/
-└── gitflow-cli/
-    ├── SKILL.md               # Metadatos + instrucciones (progressive disclosure)
+└── gfc/
+    ├── SKILL.md               # Metadatos + reglas (~100 tokens frontmatter, ~500 cuerpo)
     └── references/
-        └── COMMANDS.md        # Referencia detallada (cargada bajo demanda)
+        └── COMMANDS.md        # Referencia detallada bajo demanda
 ```
-
-**Instalación por parte del usuario:**
-
-```bash
-# Copiar el skill al directorio estándar del agente
-cp -r skills/gitflow-cli .claude/skills/
-# También funciona para Codex CLI, Gemini CLI, etc. (mismo path)
-```
-
-**Estructura de `SKILL.md`:**
-
-```markdown
----
-name: gitflow-cli
-description: >
-  Branch strategy management via the gitflow CLI tool. Use when the user asks
-  to start or finish a feature, hotfix, or release; initialize a branch strategy;
-  or resolve merge conflicts in a structured git flow workflow.
-compatibility: Requires git and the gitflow CLI installed globally.
----
-
-# gitflow-cli
-
-## When to use
-Activate when the user mentions: starting/finishing a feature, hotfix, or release;
-initializing or inspecting branch strategy; resolving merge conflicts; "gitflow" commands.
-
-## Rules
-1. Always append `--json` for machine-readable output.
-2. Always check `exitCode` before interpreting the response payload.
-3. Never call the CLI interactively — pass `--yes` (or `--no-interactive`) to auto-confirm.
-4. On `exitCode: 2` (CONFLICT): resolve files, run `git add .`, then call `gitflow continue --json`.
-5. On `exitCode: 1` (ERROR): read `.message` and either correct the invocation or abort.
-
-## Available commands
-### gitflow init
-...
-```
-
-**Progressive Disclosure:**
-
-1. **Frontmatter** (~100 tokens): El agente carga `name` y `description` al inicio. Si la tarea del usuario no coincide, nunca lee el cuerpo.
-2. **Instrucciones** (~500 tokens): El cuerpo completo de `SKILL.md` se carga solo cuando el agente activa el skill.
-3. **Recursos** (`references/COMMANDS.md`): Se cargan solo si el agente necesita detalles adicionales de un comando específico.
-
----
 
 ### 8.4 Protocolo de Interacción Recomendado para Agentes
 
 | Paso | Acción | Comando | ExitCode Esperado |
 | --- | --- | --- | --- |
-| 1 | Descubrir API | `gitflow --describe` | 0 |
-| 2 | Verificar estado del repo | `gitflow status --json` | 0 |
-| 3 | Inicializar estrategia | `gitflow init --strategy trunk --json` | 0 |
-| 4 | Iniciar tarea | `gitflow feature start auth-jwt --json` | 0 |
-| 5 | Finalizar tarea | `gitflow feature finish --json` | 0 ó 2 |
-| 6 | Si conflicto → resolver | `git add <file>` + `gitflow continue --json` | 0 |
-| 7 | Si error irrecuperable → abortar | `gitflow abort --json` | 0 |
-
-**Regla de oro:** Todo comando debe incluir `--json`. Si el agente omite esta flag, el CLI podría entrar en modo interactivo (TUI) y bloquear al agente.
-
----
+| 1 | Descubrir API | `gfc --describe` | `0` |
+| 2 | Verificar estado del repo | `gfc status --json` | `0` |
+| 3 | Inicializar estrategia (si `initialized: false`) | `gfc init --strategy trunk --json` | `0` |
+| 4 | Iniciar tarea | `gfc feature start auth-jwt --json` | `0` |
+| 5 | Finalizar tarea | `gfc feature finish --json` | `0` o `2` |
+| 6 | Si conflicto → resolver y continuar | `git add <file>` + `gfc continue --json` | `0` o `2` |
+| 7 | Si error irrecuperable → abortar | `gfc abort --json` | `0` |
 
 ### 8.5 Compatibilidad con Estándares Abiertos
 
 | Estándar | Relación |
 | --- | --- |
-| [Agent Skills Specification](https://agentskills.io/specification) | Define el formato `SKILL.md` de la Capa 3. |
-| [CLI Agent Spec](https://cli-agent-spec.github.io/) | Define las prácticas generales para CLIs agénticos (exit codes, output estructurado, manejo de conflictos). Este proyecto sigue sus recomendaciones. |
+| [Agent Skills Specification](https://agentskills.io/specification) | Define el formato de `skills/gfc/SKILL.md`. |
+| [CLI Agent Spec](https://cli-agent-spec.github.io/) | Define las prácticas generales para CLIs agénticos (exit codes, JSON estructurado, manejo de conflictos). |
 
 ---
 
-### 8.6 Mapa de Implementación
+## 9. Plan de Implementación (Fases 0 a 6)
 
-| Entregable | Archivo | Estado |
-| --- | --- | --- |
-| Referencia rápida universal | `AI.md` | 📝 Pendiente |
-| Flag de descubrimiento dinámico | `gitflow --describe` (en `cli.ts`) | 📝 Pendiente |
-| Agent Skill estándar | `skills/gitflow-cli/SKILL.md` | 📝 Pendiente |
-| Referencia detallada del skill | `skills/gitflow-cli/references/COMMANDS.md` | 📝 Pendiente |
+| Fase | Objetivo | Entregables Clave | Criterio de Cierre |
+| --- | --- | --- | --- |
+| **Fase 0 — Scaffolding** | Base del proyecto lista para TDD y build reproducible. | `package.json` (`pnpm`, Node `>= 24`, `"bin": { "gfc": "./dist/cli.js" }`), `tsconfig.json`, `tsdown.config.ts`, `biome.json`, `vitest.config.ts`, entrypoint `gfc --version`. | `pnpm build`, `typecheck`, `lint` y test smoke en verde. |
+| **Fase 1 — Dominio e Infra Git** | Cimientos tipados, puertos y adaptador seguro contra Git. | Schemas Zod (`config.model.ts`, `flow-state.model.ts`), `errors.ts`, puertos en `application/ports/`, `GitAdapter` (`execa` en array + `--`, `rev-parse --show-toplevel` y `--git-path`), repositorios con escritura atómica. | Tests unitarios de schemas + tests de integración con repos Git temporales (incluyendo `git worktree`). |
+| **Fase 2 — MVP + Step Runner (Trunk-Based)** | Pipeline vertical completo con motor multi-paso y protocolo JSON. | `GitStrategy`, `TrunkStrategy`, `StrategyFactory`, `StepRunner`, casos de uso (`init`, `status`, `start`, `finish`, `continue`, `abort`), `cli.ts`, formatters JSON/texto, detección no interactiva. | Tests E2E de `init → start → commit → finish`, conflicto real + `continue` y rollback completo con `abort`. |
+| **Fase 3 — Estrategias Completas** | Añadir `gitflow` y `oneflow` sobre el Step Runner sin refactorizar casos de uso. | `GitflowStrategy`, `OneflowStrategy`, comandos `release start/finish`, gestión/rollback de tags (`versionTagPrefix`) y doble merge (`main` → `develop`). | Suite de integración cubriendo conflictos en el 1.º y 2.º merge de Gitflow + `continue` y `abort`. |
+| **Fase 4 — Experiencia Humana (TUI)** | Pulir la UX interactiva cuando se usa en terminal con TTY. | `src/ui/prompts/` con `@clack/prompts` (`init`, inputs faltantes en `start`, confirmaciones), formateador humano claro. | Tests unitarios interactivo vs no interactivo + verificación manual en TTY. |
+| **Fase 5 — Capa Agéntica y Contratos** | Descubrimiento dinámico, documentación IA y protección contra *drift*. | `command-registry.ts`, `gfc --describe` (vía `z.toJSONSchema()`), `AI.md`, `skills/gfc/SKILL.md`, `skills/gfc/references/COMMANDS.md`, tests de contrato en `vitest`. | Test de contrato validando alineación entre `--describe`, `AI.md` y `COMMANDS.md` + simulación agéntica E2E. |
+| **Fase 6 — Empaquetado y Distribución npm** | Dejar el paquete listo para instalación local/global. | `README.md`, bundle `dist/cli.js` con shebang `#!/usr/bin/env node`, verificación con `pnpm pack` e instalación global local. | Ejecución del binario `gfc` instalado globalmente fuera del repo. |
+
+---
+
+## 10. Roadmap y Siguientes Iteraciones
+
+Funcionalidades explícitamente fuera del alcance de las Fases 0–6, contempladas para iteraciones posteriores sin requerir cambios estructurales en la arquitectura:
+
+* **Modos de integración adicionales en `finish`:**
+  * `--squash` (`git merge --squash` + detección vía `SQUASH_MSG` y rollback vía `git reset --merge`).
+  * `--rebase` (soporte de `REBASE_HEAD` y resolución iterativa de conflictos commit a commit en `continue`/`abort`).
+* **Sincronización remota opt-in:**
+  * Flags explícitos `--fetch` (en `start`), `--push` y `--delete-remote` (en `finish`), manteniendo *local-first* por defecto.
+* **Nuevas estrategias de ramas:**
+  * **GitHub Flow:** Integración directa en `main` orientada a Pull Requests.
+  * **GitLab Flow:** Flujo guiado por versiones o vinculado a entornos de despliegue.
+  * **Environment Branching (ENV):** Ramas de entorno (`dev`, `staging`, `prod`) con comando `gfc promote`.
+* **Distribución de binarios standalone e instalador `install.sh`:**
+  * Generación de ejecutables nativos autocontenidos por plataforma (`linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, `win32-x64`) aprovechando que el bundle de `tsdown` no tiene addons nativos C++ (vía Node.js SEA o `bun build --compile` en GitHub Actions).
+  * Publicación en GitHub Releases con checksums SHA-256 y script instalador (`curl -fsSL <url>/install.sh | sh`) que detecta OS/arquitectura, valida el checksum e instala `gfc` en `~/.local/bin` (o `/usr/local/bin`).
