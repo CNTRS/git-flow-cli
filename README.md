@@ -1,0 +1,113 @@
+# `gfc` (`git-flow-cli`)
+
+**A local-first CLI tool for branch strategy management built for humans and AI agents.**
+
+`gfc` abstracts Git branching workflows (*Trunk-Based*, *Gitflow*, and *Oneflow*) into deterministic semantic commands. In a TTY it provides an interactive TUI powered by `@clack/prompts`; in automation or with `--json` / `-y`, it runs non-interactively with strict JSON output and atomic conflict recovery.
+
+## Requirements
+
+- **Node.js** `>= 24.0.0`
+- **Git**
+
+## Installation
+
+```bash
+# With npm
+npm install -g git-flow-cli
+
+# With pnpm
+pnpm add -g git-flow-cli
+```
+
+Or build and install locally from source:
+
+```bash
+pnpm install
+pnpm build
+pnpm pack
+npm install -g ./git-flow-cli-0.1.0.tgz
+```
+
+## Quick Start
+
+### Human Mode (Interactive TUI)
+
+```bash
+gfc init
+gfc status
+gfc feature start auth-jwt
+# make changes and commit
+gfc feature finish
+```
+
+### AI Agent / CI Mode (Non-Interactive JSON)
+
+```bash
+gfc --describe
+gfc status --json
+gfc init --strategy trunk --json
+gfc feature start auth-jwt --json
+# edit, stage, and commit tracked changes
+gfc feature finish --json
+```
+
+When `--json` is passed, `stdout` emits **exclusively** valid JSON. Non-interactive mode activates automatically when `--json`, `-y`/`--yes`, `CI=true`, or non-TTY `stdin`/`stdout` is detected.
+
+## Supported Strategies
+
+Configuration is stored in `.gfc.json` at the repository root and validated with Zod v4.
+
+| Strategy | Work Type | Base Branch | Finish Steps | Tag |
+| --- | --- | --- | --- | --- |
+| `trunk` | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
+| `trunk` | `hotfix` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
+| `trunk` | `release` | Unsupported | `UNSUPPORTED_WORK_TYPE` | — |
+| `gitflow` | `feature` | `develop` | `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | No |
+| `gitflow` | `release` | `develop` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `gitflow` | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `oneflow` | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
+| `oneflow` | `release` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `oneflow` | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+
+Pass `--keep` on `finish` (or set `"deleteBranchOnFinish": false` in `.gfc.json`) to preserve the local branch.
+
+## Conflict Handling (`continue` / `abort`)
+
+`gfc` operates **local-first** (no automatic `fetch`, `pull`, or `push`). When a merge conflicts during `finish` or `continue`:
+
+1. `gfc` persists flow state atomically via `git rev-parse --git-path gfc-state` (worktree-safe).
+2. The command exits with code **`2`** (`CONFLICT`) and reports `conflictedFiles`, `completedSteps`, and `remainingSteps`.
+3. Resolve the conflicts, stage the files with `git add <files>`, and run:
+
+```bash
+gfc continue --json
+```
+
+To cancel the entire flow and roll back every modified branch and created tag to its snapshot SHA:
+
+```bash
+gfc abort --json
+```
+
+Exit codes: `0` (`SUCCESS`), `1` (`ERROR`), `2` (`CONFLICT`).
+
+## AI Agent Integration
+
+- **Dynamic API schema:** `gfc --describe` outputs the live JSON Schema specification for all commands, flags, exit codes, and error codes.
+- **Quick reference:** [AI.md](AI.md) provides a compact, frontmatter-free reference for agent sessions.
+- **Agent Skill:** [skills/gfc/SKILL.md](skills/gfc/SKILL.md) (with [skills/gfc/references/COMMANDS.md](skills/gfc/references/COMMANDS.md)) follows the [Agent Skills](https://agentskills.io/specification) format.
+
+## Development
+
+```bash
+pnpm build       # Bundle dist/cli.js with tsdown
+pnpm typecheck   # Type-check with TypeScript
+pnpm lint        # Check formatting and lint rules with Biome
+pnpm test        # Run unit, integration, E2E, and contract tests with Vitest
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design and implementation plan.
+
+## License
+
+MIT

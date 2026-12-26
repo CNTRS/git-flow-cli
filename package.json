@@ -4,6 +4,16 @@
   "description": "A CLI tool for branch strategy management built for humans and AI agents.",
   "type": "module",
   "license": "MIT",
+  "keywords": [
+    "git",
+    "git-flow",
+    "trunk-based",
+    "gitflow",
+    "oneflow",
+    "cli",
+    "ai-agents",
+    "branching"
+  ],
   "engines": {
     "node": ">=24.0.0"
   },
@@ -24,7 +34,9 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prepack": "tsdown",
+    "prepublishOnly": "tsc --noEmit && biome check . && tsdown && vitest run"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
