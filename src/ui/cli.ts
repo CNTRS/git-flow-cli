@@ -14,6 +14,13 @@ import { StateRepository } from '../infrastructure/config/state.repository.js';
 import { GitAdapter } from '../infrastructure/git/git.adapter.js';
 import { formatJson } from './formatters/json.formatter.js';
 import { formatText } from './formatters/text.formatter.js';
+import { confirmAbort, confirmFinish } from './prompts/confirm.prompt.js';
+import { resolveInitInput } from './prompts/init.prompt.js';
+import {
+  clackPromptDriver,
+  UserCancelledError,
+} from './prompts/prompt.driver.js';
+import { resolveStartInput } from './prompts/start.prompt.js';
 import { isNonInteractive } from './runtime.js';
 
 interface GlobalOptions {
@@ -61,16 +68,25 @@ function toErrorResponse(error: unknown): ErrorResponse {
 
 async function runAction(
   cmd: Command,
-  action: (options: { nonInteractive: boolean }) => Promise<CliResponse>,
+  action: (options: {
+    nonInteractive: boolean;
+    interactive: boolean;
+  }) => Promise<CliResponse>,
 ): Promise<void> {
   const globalOpts = cmd.optsWithGlobals<GlobalOptions>();
   const jsonMode = Boolean(globalOpts.json);
   const nonInteractive = isNonInteractive(globalOpts);
+  const interactive = !nonInteractive;
 
   try {
-    const response = await action({ nonInteractive });
+    const response = await action({ nonInteractive, interactive });
     writeResponse(response, jsonMode);
   } catch (error) {
+    if (error instanceof UserCancelledError) {
+      clackPromptDriver.cancel(error.message);
+      process.exitCode = 1;
+      return;
+    }
     writeResponse(toErrorResponse(error), jsonMode);
   }
 }
@@ -89,10 +105,15 @@ function registerWorkCommands(
     .description(`Start a new ${workType} branch`)
     .argument(`[${argLabel}]`, `${workType} ${argLabel}`)
     .action(async (name: string | undefined, _opts: unknown, cmd: Command) => {
-      await runAction(cmd, async () => {
+      await runAction(cmd, async ({ interactive }) => {
+        const resolvedName = await resolveStartInput(
+          workType,
+          name,
+          interactive,
+        );
         const { git, configRepo, stateRepo } = createDependencies();
         const useCase = new StartWorkUseCase(git, configRepo, stateRepo);
-        return useCase.execute({ workType, name });
+        return useCase.execute({ workType, name: resolvedName });
       });
     });
 
@@ -101,8 +122,15 @@ function registerWorkCommands(
     .description(`Finish the current ${workType} branch`)
     .option('--keep', 'Keep local branch after merging')
     .action(async (opts: { keep?: boolean }, cmd: Command) => {
-      await runAction(cmd, async () => {
+      await runAction(cmd, async ({ interactive }) => {
         const { git, configRepo, stateRepo } = createDependencies();
+        if (interactive && (await git.isGitRepo())) {
+          await confirmFinish(
+            workType,
+            await git.getCurrentBranch(),
+            interactive,
+          );
+        }
         const useCase = new FinishWorkUseCase(git, configRepo, stateRepo);
         return useCase.execute({
           workType,
@@ -140,10 +168,11 @@ program
       },
       cmd: Command,
     ) => {
-      await runAction(cmd, async () => {
+      await runAction(cmd, async ({ interactive }) => {
+        const resolvedOpts = await resolveInitInput(opts, interactive);
         const { git, configRepo } = createDependencies();
         const useCase = new InitUseCase(git, configRepo);
-        return useCase.execute(opts);
+        return useCase.execute(resolvedOpts);
       });
     },
   );
@@ -174,8 +203,18 @@ program
   .command('abort')
   .description('Abort a pending flow and restore previous branch state')
   .action(async (_opts: unknown, cmd: Command) => {
-    await runAction(cmd, async () => {
+    await runAction(cmd, async ({ interactive }) => {
       const { git, stateRepo } = createDependencies();
+      if (interactive && (await git.isGitRepo())) {
+        const state = await stateRepo.load();
+        if (state) {
+          await confirmAbort(
+            state.pendingAction,
+            state.workBranch,
+            interactive,
+          );
+        }
+      }
       const useCase = new AbortUseCase(git, stateRepo);
       return useCase.execute();
     });

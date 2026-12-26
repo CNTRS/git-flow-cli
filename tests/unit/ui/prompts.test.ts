@@ -1,0 +1,176 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  confirmAbort,
+  confirmFinish,
+} from '../../../src/ui/prompts/confirm.prompt.js';
+import { resolveInitInput } from '../../../src/ui/prompts/init.prompt.js';
+import {
+  type PromptDriver,
+  UserCancelledError,
+} from '../../../src/ui/prompts/prompt.driver.js';
+import { resolveStartInput } from '../../../src/ui/prompts/start.prompt.js';
+
+const CANCEL = Symbol('cancel');
+
+function createMockDriver(overrides: Partial<PromptDriver> = {}): PromptDriver {
+  return {
+    intro: vi.fn(),
+    outro: vi.fn(),
+    cancel: vi.fn(),
+    select: vi.fn(),
+    text: vi.fn(),
+    confirm: vi.fn(),
+    isCancel: (value): value is symbol => value === CANCEL,
+    ...overrides,
+  };
+}
+
+describe('interactive prompts', () => {
+  describe('non-interactive mode', () => {
+    it('never invokes any prompt driver method', async () => {
+      const driver = createMockDriver();
+
+      expect(await resolveInitInput({}, false, driver)).toEqual({});
+      expect(await resolveStartInput('feature', undefined, false, driver)).toBe(
+        undefined,
+      );
+      await expect(
+        confirmFinish('feature', 'feature/auth', false, driver),
+      ).resolves.toBeUndefined();
+      await expect(
+        confirmAbort('FEATURE_FINISH', 'feature/auth', false, driver),
+      ).resolves.toBeUndefined();
+
+      expect(driver.intro).not.toHaveBeenCalled();
+      expect(driver.select).not.toHaveBeenCalled();
+      expect(driver.text).not.toHaveBeenCalled();
+      expect(driver.confirm).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('resolveInitInput', () => {
+    it('prompts for trunk options without asking for develop branch', async () => {
+      const driver = createMockDriver({
+        select: vi.fn().mockResolvedValue('trunk'),
+        text: vi.fn().mockResolvedValue('main'),
+        confirm: vi.fn().mockResolvedValue(true),
+      });
+
+      const result = await resolveInitInput({}, true, driver);
+
+      expect(result).toEqual({
+        strategy: 'trunk',
+        main: 'main',
+        keepBranches: false,
+      });
+      expect(driver.intro).toHaveBeenCalledWith('gfc init');
+      expect(driver.select).toHaveBeenCalledTimes(1);
+      expect(driver.text).toHaveBeenCalledTimes(1);
+      expect(driver.confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('prompts for develop branch only for gitflow and respects pre-supplied flags', async () => {
+      const driver = createMockDriver({
+        text: vi.fn().mockResolvedValue('dev'),
+      });
+
+      const result = await resolveInitInput(
+        { strategy: 'gitflow', main: 'master', keepBranches: true },
+        true,
+        driver,
+      );
+
+      expect(result).toEqual({
+        strategy: 'gitflow',
+        main: 'master',
+        develop: 'dev',
+        keepBranches: true,
+      });
+      expect(driver.select).not.toHaveBeenCalled();
+      expect(driver.text).toHaveBeenCalledTimes(1);
+      expect(driver.confirm).not.toHaveBeenCalled();
+    });
+
+    it('throws UserCancelledError when user cancels selection', async () => {
+      const driver = createMockDriver({
+        select: vi.fn().mockResolvedValue(CANCEL),
+      });
+
+      await expect(resolveInitInput({}, true, driver)).rejects.toBeInstanceOf(
+        UserCancelledError,
+      );
+    });
+  });
+
+  describe('resolveStartInput', () => {
+    it('skips prompting when name is already supplied', async () => {
+      const driver = createMockDriver();
+      const result = await resolveStartInput(
+        'feature',
+        'auth-jwt',
+        true,
+        driver,
+      );
+
+      expect(result).toBe('auth-jwt');
+      expect(driver.text).not.toHaveBeenCalled();
+    });
+
+    it('prompts and trims input when name is missing', async () => {
+      const driver = createMockDriver({
+        text: vi.fn().mockResolvedValue('  1.2.0  '),
+      });
+
+      const result = await resolveStartInput(
+        'release',
+        undefined,
+        true,
+        driver,
+      );
+
+      expect(result).toBe('1.2.0');
+      expect(driver.text).toHaveBeenCalledTimes(1);
+    });
+
+    it('throws UserCancelledError on cancel', async () => {
+      const driver = createMockDriver({
+        text: vi.fn().mockResolvedValue(CANCEL),
+      });
+
+      await expect(
+        resolveStartInput('hotfix', undefined, true, driver),
+      ).rejects.toBeInstanceOf(UserCancelledError);
+    });
+  });
+
+  describe('confirmFinish and confirmAbort', () => {
+    it('resolves when confirmed and throws UserCancelledError when declined or cancelled', async () => {
+      const yesDriver = createMockDriver({
+        confirm: vi.fn().mockResolvedValue(true),
+      });
+      await expect(
+        confirmFinish('feature', 'feature/a', true, yesDriver),
+      ).resolves.toBeUndefined();
+      await expect(
+        confirmAbort('HOTFIX_FINISH', 'hotfix/1.0.1', true, yesDriver),
+      ).resolves.toBeUndefined();
+
+      const noDriver = createMockDriver({
+        confirm: vi.fn().mockResolvedValue(false),
+      });
+      await expect(
+        confirmFinish('feature', 'feature/a', true, noDriver),
+      ).rejects.toBeInstanceOf(UserCancelledError);
+      await expect(
+        confirmAbort('HOTFIX_FINISH', 'hotfix/1.0.1', true, noDriver),
+      ).rejects.toBeInstanceOf(UserCancelledError);
+
+      const cancelDriver = createMockDriver({
+        confirm: vi.fn().mockResolvedValue(CANCEL),
+      });
+      await expect(
+        confirmFinish('feature', 'feature/a', true, cancelDriver),
+      ).rejects.toBeInstanceOf(UserCancelledError);
+    });
+  });
+});
