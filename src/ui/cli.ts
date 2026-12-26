@@ -12,6 +12,7 @@ import { AppError } from '../domain/errors.js';
 import { ConfigRepository } from '../infrastructure/config/config.repository.js';
 import { StateRepository } from '../infrastructure/config/state.repository.js';
 import { GitAdapter } from '../infrastructure/git/git.adapter.js';
+import { buildDescribePayload } from './command-registry.js';
 import { formatJson } from './formatters/json.formatter.js';
 import { formatText } from './formatters/text.formatter.js';
 import { confirmAbort, confirmFinish } from './prompts/confirm.prompt.js';
@@ -149,7 +150,18 @@ program
   )
   .version(pkg.version)
   .option('--json', 'Output responses as JSON (implies non-interactive)')
-  .option('-y, --yes', 'Skip confirmation prompts and use defaults');
+  .option('-y, --yes', 'Skip confirmation prompts and use defaults')
+  .option('--describe', 'Print the complete CLI API specification as JSON')
+  .action((opts: { describe?: boolean }) => {
+    if (opts.describe) {
+      process.stdout.write(
+        `${JSON.stringify(buildDescribePayload(pkg.version), null, 2)}\n`,
+      );
+      process.exitCode = 0;
+      return;
+    }
+    program.outputHelp();
+  });
 
 program
   .command('init')

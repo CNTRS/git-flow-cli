@@ -1,89 +1,104 @@
-import type { StrategyType, WorkType } from '../domain/config.model.js';
-import type { ErrorCode } from '../domain/errors.js';
-import type { PendingAction } from '../domain/flow-state.model.js';
+import { z } from 'zod';
+import { StrategyTypeSchema, WorkTypeSchema } from '../domain/config.model.js';
+import { ErrorCodeSchema } from '../domain/errors.js';
+import { PendingActionSchema } from '../domain/flow-state.model.js';
 
-export interface InitResponse {
-  status: 'SUCCESS';
-  exitCode: 0;
-  action: 'INIT';
-  configPath: string;
-  strategy: StrategyType;
-  message: string;
-}
+export const InitResponseSchema = z.object({
+  status: z.literal('SUCCESS'),
+  exitCode: z.literal(0),
+  action: z.literal('INIT'),
+  configPath: z.string(),
+  strategy: StrategyTypeSchema,
+  message: z.string(),
+});
 
-export interface PendingFlowSummary {
-  action: PendingAction;
-  workBranch: string;
-  completedSteps: string[];
-  remainingSteps: string[];
-}
+export const PendingFlowSummarySchema = z.object({
+  action: PendingActionSchema,
+  workBranch: z.string(),
+  completedSteps: z.array(z.string()),
+  remainingSteps: z.array(z.string()),
+});
 
-export interface StatusResponse {
-  status: 'SUCCESS';
-  exitCode: 0;
-  action: 'STATUS';
-  initialized: boolean;
-  strategy: StrategyType | null;
-  currentBranch: string | null;
-  workType: WorkType | null;
-  isDirty: boolean;
-  pendingFlow: PendingFlowSummary | null;
-  staleFlow: boolean;
-  recommendedAction: string | null;
-}
+export const StatusResponseSchema = z.object({
+  status: z.literal('SUCCESS'),
+  exitCode: z.literal(0),
+  action: z.literal('STATUS'),
+  initialized: z.boolean(),
+  strategy: StrategyTypeSchema.nullable(),
+  currentBranch: z.string().nullable(),
+  workType: WorkTypeSchema.nullable(),
+  isDirty: z.boolean(),
+  pendingFlow: PendingFlowSummarySchema.nullable(),
+  staleFlow: z.boolean(),
+  recommendedAction: z.string().nullable(),
+});
 
-export type StartAction = 'FEATURE_START' | 'HOTFIX_START' | 'RELEASE_START';
+export const StartActionSchema = z.enum([
+  'FEATURE_START',
+  'HOTFIX_START',
+  'RELEASE_START',
+]);
 
-export interface StartWorkResponse {
-  status: 'SUCCESS';
-  exitCode: 0;
-  action: StartAction;
-  strategy: StrategyType;
-  baseBranch: string;
-  currentBranch: string;
-  message: string;
-}
+export const StartWorkResponseSchema = z.object({
+  status: z.literal('SUCCESS'),
+  exitCode: z.literal(0),
+  action: StartActionSchema,
+  strategy: StrategyTypeSchema,
+  baseBranch: z.string(),
+  currentBranch: z.string(),
+  message: z.string(),
+});
 
-export interface FinishSuccessResponse {
-  status: 'SUCCESS';
-  exitCode: 0;
-  action: PendingAction;
-  currentBranch: string;
-  deletedBranch?: string;
-  createdTag?: string;
-  message: string;
-}
+export const FinishSuccessResponseSchema = z.object({
+  status: z.literal('SUCCESS'),
+  exitCode: z.literal(0),
+  action: PendingActionSchema,
+  currentBranch: z.string(),
+  deletedBranch: z.string().optional(),
+  createdTag: z.string().optional(),
+  message: z.string(),
+});
 
-export interface ConflictResponse {
-  status: 'CONFLICT';
-  exitCode: 2;
-  action: PendingAction;
-  pendingStateFile: string;
-  conflictedFiles: string[];
-  completedSteps: string[];
-  remainingSteps: string[];
-  message: string;
-  recommendedAction: string;
-}
+export const ConflictResponseSchema = z.object({
+  status: z.literal('CONFLICT'),
+  exitCode: z.literal(2),
+  action: PendingActionSchema,
+  pendingStateFile: z.string(),
+  conflictedFiles: z.array(z.string()),
+  completedSteps: z.array(z.string()),
+  remainingSteps: z.array(z.string()),
+  message: z.string(),
+  recommendedAction: z.string(),
+});
 
-export interface AbortResponse {
-  status: 'SUCCESS';
-  exitCode: 0;
-  action: 'ABORT';
-  abortedAction: PendingAction;
-  currentBranch: string | null;
-  restoredBranches: string[];
-  removedTag?: string;
-  message: string;
-}
+export const AbortResponseSchema = z.object({
+  status: z.literal('SUCCESS'),
+  exitCode: z.literal(0),
+  action: z.literal('ABORT'),
+  abortedAction: PendingActionSchema,
+  currentBranch: z.string().nullable(),
+  restoredBranches: z.array(z.string()),
+  removedTag: z.string().optional(),
+  message: z.string(),
+});
 
-export interface ErrorResponse {
-  status: 'ERROR';
-  exitCode: 1;
-  errorCode: ErrorCode;
-  message: string;
-  recommendedAction?: string;
-}
+export const ErrorResponseSchema = z.object({
+  status: z.literal('ERROR'),
+  exitCode: z.literal(1),
+  errorCode: ErrorCodeSchema,
+  message: z.string(),
+  recommendedAction: z.string().optional(),
+});
+
+export type InitResponse = z.infer<typeof InitResponseSchema>;
+export type PendingFlowSummary = z.infer<typeof PendingFlowSummarySchema>;
+export type StatusResponse = z.infer<typeof StatusResponseSchema>;
+export type StartAction = z.infer<typeof StartActionSchema>;
+export type StartWorkResponse = z.infer<typeof StartWorkResponseSchema>;
+export type FinishSuccessResponse = z.infer<typeof FinishSuccessResponseSchema>;
+export type ConflictResponse = z.infer<typeof ConflictResponseSchema>;
+export type AbortResponse = z.infer<typeof AbortResponseSchema>;
+export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
 
 export type CliResponse =
   | InitResponse
