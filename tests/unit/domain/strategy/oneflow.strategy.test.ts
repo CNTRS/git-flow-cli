@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import type { OneflowConfig } from '../../../../src/domain/config.model.js';
+import { OneflowStrategy } from '../../../../src/domain/strategy/oneflow.strategy.js';
+
+const baseConfig: OneflowConfig = {
+  version: 1,
+  strategy: 'oneflow',
+  mainBranch: 'main',
+  prefixes: {
+    feature: 'feature/',
+    hotfix: 'hotfix/',
+    release: 'release/',
+  },
+  versionTagPrefix: 'v',
+  deleteBranchOnFinish: true,
+};
+
+describe('OneflowStrategy', () => {
+  it('detects work types from configured prefixes', () => {
+    const strategy = new OneflowStrategy(baseConfig);
+
+    expect(strategy.detectWorkType('feature/ui')).toBe('feature');
+    expect(strategy.detectWorkType('release/1.0.0')).toBe('release');
+    expect(strategy.detectWorkType('hotfix/1.0.1')).toBe('hotfix');
+    expect(strategy.detectWorkType('main')).toBeNull();
+  });
+
+  it('plans start branches from main for all work types', () => {
+    const strategy = new OneflowStrategy(baseConfig);
+
+    expect(strategy.planStart('feature', 'ui')).toEqual({
+      workType: 'feature',
+      baseBranch: 'main',
+      branchName: 'feature/ui',
+    });
+    expect(strategy.planStart('release', '1.0.0')).toEqual({
+      workType: 'release',
+      baseBranch: 'main',
+      branchName: 'release/1.0.0',
+    });
+    expect(strategy.planStart('hotfix', '1.0.1')).toEqual({
+      workType: 'hotfix',
+      baseBranch: 'main',
+      branchName: 'hotfix/1.0.1',
+    });
+  });
+
+  it('plans finish steps with tags only for release and hotfix', () => {
+    const strategy = new OneflowStrategy(baseConfig);
+
+    expect(strategy.planFinish('feature', 'feature/ui')).toEqual({
+      pendingAction: 'FEATURE_FINISH',
+      workType: 'feature',
+      workBranch: 'feature/ui',
+      targetBranches: ['main'],
+      finalBranch: 'main',
+      steps: [
+        { type: 'MERGE', targetBranch: 'main' },
+        { type: 'DELETE_LOCAL_BRANCH', branch: 'feature/ui' },
+      ],
+    });
+
+    expect(strategy.planFinish('release', 'release/1.0.0')).toEqual({
+      pendingAction: 'RELEASE_FINISH',
+      workType: 'release',
+      workBranch: 'release/1.0.0',
+      targetBranches: ['main'],
+      finalBranch: 'main',
+      tagName: 'v1.0.0',
+      steps: [
+        { type: 'MERGE', targetBranch: 'main' },
+        { type: 'CREATE_TAG', tagName: 'v1.0.0' },
+        { type: 'DELETE_LOCAL_BRANCH', branch: 'release/1.0.0' },
+      ],
+    });
+
+    expect(
+      strategy.planFinish('hotfix', 'hotfix/1.0.1', { keepBranch: true }),
+    ).toEqual({
+      pendingAction: 'HOTFIX_FINISH',
+      workType: 'hotfix',
+      workBranch: 'hotfix/1.0.1',
+      targetBranches: ['main'],
+      finalBranch: 'main',
+      tagName: 'v1.0.1',
+      steps: [
+        { type: 'MERGE', targetBranch: 'main' },
+        { type: 'CREATE_TAG', tagName: 'v1.0.1' },
+      ],
+    });
+  });
+
+  it('throws BRANCH_TYPE_MISMATCH with recommendedAction on mismatch', () => {
+    const strategy = new OneflowStrategy(baseConfig);
+
+    expect(() => strategy.planFinish('feature', 'release/1.0.0')).toThrowError(
+      expect.objectContaining({
+        code: 'BRANCH_TYPE_MISMATCH',
+        recommendedAction: 'gfc release finish --json',
+      }),
+    );
+  });
+});
