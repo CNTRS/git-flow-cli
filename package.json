@@ -25,6 +25,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
+    "build:bin": "mkdir -p bin && bun build src/ui/cli.ts --compile --bytecode --format esm --outfile bin/gfc",
     "dev": "tsdown --watch",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint && oxfmt --check",
