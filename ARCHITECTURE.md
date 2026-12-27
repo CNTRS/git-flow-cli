@@ -265,11 +265,11 @@ El proyecto sigue Clean Architecture / Arquitectura Hexagonal con inversión de 
 
 ### Stack Tecnológico
 
-- **Runtime / Package Manager:** Node.js `>= 24` (ESM `"type": "module"`) + `pnpm` + TypeScript.
-- **Bundler:** `tsdown` (basado en Rolldown/Oxc para bundle autocontenido en `dist/cli.js`).
+- **Runtime / Package Manager:** Node.js `>= 24` (compatibilidad de distribución en `npm`, ESM `"type": "module"`) + `Bun` (gestor de paquetes, runner y compilación) + TypeScript.
+- **Bundler & Binarios Nativos:** `bun build --target node` (bundle ESM en `dist/cli.js` con dependencias externas para `npm`) y `bun build --compile --bytecode --format esm` (ejecutables nativos standalone en `bin/gfc`).
 - **Validación y Esquemas:** `zod` (v4, con `z.toJSONSchema()` nativo para generar `--describe` desde la misma fuente de verdad).
-- **Linter & Formatter:** `biome`.
-- **Testing Framework:** `vitest` (unitarios, integración con repos Git temporales y tests de contrato).
+- **Linter & Formatter:** `oxlint` + `oxfmt` (ecosistema Oxc).
+- **Testing Framework:** `bun test` (suites segmentadas `unit`, `integration`, `e2e` y `contract`, ejecutando `node dist/cli.js` para validar compatibilidad real con Node.js).
 - **CLI Engine:** `commander` + `@clack/prompts`.
 - **Git Operations:** `execa`.
 
@@ -328,11 +328,12 @@ git-flow-cli/
 │   └── contract/
 ├── AI.md
 ├── .gitignore
-├── biome.json
+├── .oxfmtrc.json
+├── .oxlintrc.json
+├── bun.lock
 ├── package.json
 ├── tsconfig.json
-├── tsdown.config.ts
-├── vitest.config.ts
+├── tsconfig.build.json
 └── README.md
 ```
 
