@@ -642,17 +642,49 @@ skills/
 
 ## 10. Roadmap y Siguientes Iteraciones
 
-Funcionalidades explícitamente fuera del alcance de las Fases 0–6, contempladas para iteraciones posteriores sin requerir cambios estructurales en la arquitectura:
+Tras completar las Fases 0–6 y la migración del toolchain a **Bun + Oxc**, las siguientes iteraciones se organizan por orden de prioridad como entregables independientes sin requerir cambios estructurales en la arquitectura:
 
-- **Modos de integración adicionales en `finish`:**
-  - `--squash` (`git merge --squash` + detección vía `SQUASH_MSG` y rollback vía `git reset --merge`).
-  - `--rebase` (soporte de `REBASE_HEAD` y resolución iterativa de conflictos commit a commit en `continue`/`abort`).
-- **Sincronización remota opt-in:**
-  - Flags explícitos `--fetch` (en `start`), `--push` y `--delete-remote` (en `finish`), manteniendo _local-first_ por defecto.
-- **Nuevas estrategias de ramas:**
-  - **GitHub Flow:** Integración directa en `main` orientada a Pull Requests.
-  - **GitLab Flow:** Flujo guiado por versiones o vinculado a entornos de despliegue.
-  - **Environment Branching (ENV):** Ramas de entorno (`dev`, `staging`, `prod`) con comando `gfc promote`.
-- **Distribución de binarios standalone e instalador `install.sh`:**
-  - Generación de ejecutables nativos autocontenidos por plataforma (`linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, `win32-x64`) aprovechando que el bundle de `tsdown` no tiene addons nativos C++ (vía Node.js SEA o `bun build --compile` en GitHub Actions).
-  - Publicación en GitHub Releases con checksums SHA-256 y script instalador (`curl -fsSL <url>/install.sh | sh`) que detecta OS/arquitectura, valida el checksum e instala `gfc` en `~/.local/bin` (o `/usr/local/bin`).
+1. **CI en GitHub Actions**
+   - **Valor:** Muy Alto · **Esfuerzo:** Bajo · **Riesgo:** Muy Bajo
+   - **Alcance:** Workflow de integración continua ejecutando `typecheck`, `oxlint`, `oxfmt --check`, `build`, `build:bin` y `bun test` en PRs y `main`.
+   - **Dependencias:** Ninguna; actúa como red de seguridad para todas las entregas posteriores.
+
+2. **Web Estática con Astro**
+   - **Valor:** Alto · **Esfuerzo:** Medio · **Riesgo:** Bajo
+   - **Alcance:** Sitio estático en `website/` (aislado del paquete `npm`), con landing dual (Human TUI vs AI Agent `--json`), documentación de estrategias y contratos IA, despliegue continuo y hosting de activos públicos como `install.sh`.
+   - **Dependencias:** Se apoya en el CI en GitHub Actions para validar que el workspace no afecta al empaquetado ni a los tests del CLI.
+
+3. **CD de Binarios Nativos e Instalador `install.sh`**
+   - **Valor:** Alto · **Esfuerzo:** Medio-Bajo · **Riesgo:** Bajo
+   - **Alcance:** Compilación multi-plataforma mediante `bun build --compile` (`linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, `win32-x64`), publicación en GitHub Releases con checksums SHA-256 y script instalador (`curl -fsSL <url>/install.sh | sh`) que detecta OS/arquitectura, valida el checksum e instala `gfc` en `~/.local/bin` (o `/usr/local/bin`).
+   - **Dependencias:** Conecta con el CI en GitHub Actions y con la web estática con Astro (publicación y enlace del instalador).
+
+4. **Integración `finish --squash`**
+   - **Valor:** Muy Alto · **Esfuerzo:** Medio-Bajo · **Riesgo:** Bajo
+   - **Alcance:** Soporte de la operación `SQUASH` en `StepRunner` (`git merge --squash`, detección de conflictos vía `SQUASH_MSG`, rollback con `git reset --merge` y borrado local con `deleteLocalBranch({ force: true })`), además de configuración por defecto opcional en `.gfc.json`.
+   - **Dependencias:** Ninguna; `FlowOperationSchema` y `GitPort.deleteLocalBranch` ya están preparados en el dominio.
+
+5. **Sincronización Remota Opt-in**
+   - **Valor:** Alto · **Esfuerzo:** Medio · **Riesgo:** Medio
+   - **Alcance:** Flags explícitos `--fetch` (en `start`), `--push` y `--delete-remote` (en `finish`), manteniendo _local-first_ por defecto. Los pasos de red se ejecutan siempre al final del `StepRunner` (una vez completados los merges locales) y se validan en tests contra repositorios `git --bare` locales.
+   - **Dependencias:** Ninguna.
+
+6. **Estrategia `github-flow`**
+   - **Valor:** Medio-Alto · **Esfuerzo:** Bajo · **Riesgo:** Muy Bajo
+   - **Alcance:** Integración directa sobre `main` con ramas cortas descriptivas (con prefijos opcionales), reutilizando `GitStrategy` y `StepRunner` sin añadir comandos nuevos.
+   - **Dependencias:** Aprovecha `finish --squash` y la sincronización remota opt-in (`--push`) para diferenciarse de `trunk` en flujos orientados a Pull Requests.
+
+7. **Estrategia `env` (Environment Branching + `gfc promote`)**
+   - **Valor:** Medio-Alto · **Esfuerzo:** Medio-Alto · **Riesgo:** Bajo-Medio
+   - **Alcance:** Ramas longevas por entorno (`main → staging → production`), nuevo comando `gfc promote` y propagación _back-merge_ de `hotfix`, reutilizando el `StepRunner` multi-merge y el sistema de `snapshots` actuales.
+   - **Dependencias:** Ninguna bloqueante (se beneficia opcionalmente de la sincronización remota opt-in).
+
+8. **Estrategia `gitlab-flow`**
+   - **Valor:** Medio-Bajo · **Esfuerzo:** Bajo-Medio · **Riesgo:** Bajo
+   - **Alcance:** Flujo _upstream-first_ sobre `main` vinculado a ramas de entorno de despliegue.
+   - **Dependencias:** Reutiliza directamente la primitiva `gfc promote` y la infraestructura de promoción introducidas en la estrategia `env`.
+
+9. **Integración `finish --rebase`**
+   - **Valor:** Medio · **Esfuerzo:** Medio-Alto · **Riesgo:** Medio-Alto
+   - **Alcance:** Soporte de `REBASE` con resolución iterativa de conflictos commit a commit (`REBASE_HEAD` en `continue` y `git rebase --abort` en `abort`) y snapshot adicional de `workBranch` para garantizar un rollback íntegro.
+   - **Dependencias:** Recomendable abordar tras estabilizar `finish --squash`.

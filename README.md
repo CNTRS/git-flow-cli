@@ -117,6 +117,20 @@ bun run test:contract    # Run agentic contract and anti-drift tests
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design and implementation plan.
 
+## Roadmap
+
+Planned milestones in priority order (see section 10 of [ARCHITECTURE.md](ARCHITECTURE.md#10-roadmap-y-siguientes-iteraciones) for scope, value, effort, risk, and dependencies):
+
+- [ ] **GitHub Actions CI** — Continuous validation workflow (`typecheck`, `oxlint`, `oxfmt --check`, `build`, `build:bin`, and `bun test`).
+- [ ] **Static Website with Astro** — `website/` workspace with dual Human/Agent landing page, strategy & AI contract docs, and static asset hosting.
+- [ ] **Native Binaries CD & `install.sh`** — Cross-platform `bun build --compile` binaries published to GitHub Releases with SHA-256 checksums and `install.sh`.
+- [ ] **`finish --squash` Integration** — Squash merge support in `StepRunner` (`SQUASH_MSG` conflict handling, `git reset --merge` rollback, and optional `.gfc.json` default).
+- [ ] **Opt-in Remote Synchronization** — Explicit `--fetch`, `--push`, and `--delete-remote` flags while preserving local-first defaults.
+- [ ] **`github-flow` Strategy** — Direct `main` integration with short-lived branches and optional prefixes.
+- [ ] **`env` Strategy (`gfc promote`)** — Environment branching (`main → staging → production`) with `gfc promote` and hotfix back-merges.
+- [ ] **`gitlab-flow` Strategy** — Upstream-first workflow linked to deployment environment branches, reusing `gfc promote`.
+- [ ] **`finish --rebase` Integration** — Iterative multi-commit rebase conflict handling (`REBASE_HEAD`) and `workBranch` snapshot rollback.
+
 ## License
 
 MIT
