@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import type { TrunkConfig } from '../../../../src/domain/config.model.js';
 import { TrunkStrategy } from '../../../../src/domain/strategy/trunk.strategy.js';
 

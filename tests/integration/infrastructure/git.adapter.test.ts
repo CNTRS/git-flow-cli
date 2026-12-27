@@ -1,6 +1,6 @@
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'bun:test';
 import { AppError } from '../../../src/domain/errors.js';
 import { GitAdapter } from '../../../src/infrastructure/git/git.adapter.js';
 import {

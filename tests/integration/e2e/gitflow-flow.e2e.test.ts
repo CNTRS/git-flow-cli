@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execa } from 'execa';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'bun:test';
 import {
   createTempRepo,
   removeTempDir,
@@ -29,7 +29,7 @@ async function runGfc(cwd: string, args: string[]) {
   };
 }
 
-describe('gfc Gitflow E2E', { timeout: 25_000 }, () => {
+describe('gfc Gitflow E2E', () => {
   const tempDirs: string[] = [];
 
   afterEach(async () => {

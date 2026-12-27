@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import type { OneflowConfig } from '../../../../src/domain/config.model.js';
 import { OneflowStrategy } from '../../../../src/domain/strategy/oneflow.strategy.js';
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { GitflowStrategy } from '../../../../src/domain/strategy/gitflow.strategy.js';
 import { OneflowStrategy } from '../../../../src/domain/strategy/oneflow.strategy.js';
 import { createStrategy } from '../../../../src/domain/strategy/strategy.factory.js';

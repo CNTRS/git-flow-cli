@@ -1,6 +1,6 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'bun:test';
 import { ConfigRepository } from '../../../src/infrastructure/config/config.repository.js';
 import { GitAdapter } from '../../../src/infrastructure/git/git.adapter.js';
 import { createTempRepo, removeTempDir } from './git-test-helper.js';
