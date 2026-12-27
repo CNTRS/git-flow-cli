@@ -1,6 +1,6 @@
 import { readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'bun:test';
 import type { FlowStateInput } from '../../../src/domain/flow-state.model.js';
 import { StateRepository } from '../../../src/infrastructure/config/state.repository.js';
 import { GitAdapter } from '../../../src/infrastructure/git/git.adapter.js';

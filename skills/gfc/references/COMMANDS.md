@@ -2,41 +2,41 @@
 
 ## Global Flags
 
-| Flag | Alias | Type | Description |
-| --- | --- | --- | --- |
-| `--json` | — | boolean | Emit strictly valid JSON on `stdout` (implies non-interactive). |
-| `--yes` | `-y` | boolean | Skip interactive prompts and use defaults. |
-| `--describe` | — | boolean | Print the full CLI API JSON Schema specification and exit `0`. |
-| `--version` | `-V` | boolean | Print package version and exit `0`. |
+| Flag         | Alias | Type    | Description                                                     |
+| ------------ | ----- | ------- | --------------------------------------------------------------- |
+| `--json`     | —     | boolean | Emit strictly valid JSON on `stdout` (implies non-interactive). |
+| `--yes`      | `-y`  | boolean | Skip interactive prompts and use defaults.                      |
+| `--describe` | —     | boolean | Print the full CLI API JSON Schema specification and exit `0`.  |
+| `--version`  | `-V`  | boolean | Print package version and exit `0`.                             |
 
 ## Commands
 
-| Command | Args | Flags | Exit Codes |
-| --- | --- | --- | --- |
-| `init` | — | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches` | `0`, `1` |
-| `status` | — | — | `0`, `1` |
-| `continue` | — | — | `0`, `1`, `2` |
-| `abort` | — | — | `0`, `1` |
-| `feature start` | `<name>` | — | `0`, `1` |
-| `feature finish` | — | `--keep` | `0`, `1`, `2` |
-| `hotfix start` | `<version>` | — | `0`, `1` |
-| `hotfix finish` | — | `--keep` | `0`, `1`, `2` |
-| `release start` | `<version>` | — | `0`, `1` |
-| `release finish` | — | `--keep` | `0`, `1`, `2` |
+| Command          | Args        | Flags                                                                                              | Exit Codes    |
+| ---------------- | ----------- | -------------------------------------------------------------------------------------------------- | ------------- |
+| `init`           | —           | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches` | `0`, `1`      |
+| `status`         | —           | —                                                                                                  | `0`, `1`      |
+| `continue`       | —           | —                                                                                                  | `0`, `1`, `2` |
+| `abort`          | —           | —                                                                                                  | `0`, `1`      |
+| `feature start`  | `<name>`    | —                                                                                                  | `0`, `1`      |
+| `feature finish` | —           | `--keep`                                                                                           | `0`, `1`, `2` |
+| `hotfix start`   | `<version>` | —                                                                                                  | `0`, `1`      |
+| `hotfix finish`  | —           | `--keep`                                                                                           | `0`, `1`, `2` |
+| `release start`  | `<version>` | —                                                                                                  | `0`, `1`      |
+| `release finish` | —           | `--keep`                                                                                           | `0`, `1`, `2` |
 
 ## Strategy Matrix
 
-| Strategy | Work Type | Base Branch | Finish Steps | Tag |
-| --- | --- | --- | --- | --- |
-| `trunk` | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
-| `trunk` | `hotfix` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
-| `trunk` | `release` | Unsupported | Returns `UNSUPPORTED_WORK_TYPE` | — |
-| `gitflow` | `feature` | `develop` | `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | No |
-| `gitflow` | `release` | `develop` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `gitflow` | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `oneflow` | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
-| `oneflow` | `release` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `oneflow` | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| Strategy  | Work Type | Base Branch | Finish Steps                                                            | Tag                    |
+| --------- | --------- | ----------- | ----------------------------------------------------------------------- | ---------------------- |
+| `trunk`   | `feature` | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `trunk`   | `hotfix`  | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `trunk`   | `release` | Unsupported | Returns `UNSUPPORTED_WORK_TYPE`                                         | —                      |
+| `gitflow` | `feature` | `develop`   | `MERGE(develop)` → `DELETE_LOCAL_BRANCH`                                | No                     |
+| `gitflow` | `release` | `develop`   | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `gitflow` | `hotfix`  | `main`      | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `oneflow` | `feature` | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `oneflow` | `release` | `main`      | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
+| `oneflow` | `hotfix`  | `main`      | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
 
 `DELETE_LOCAL_BRANCH` is omitted when `deleteBranchOnFinish: false` in `.gfc.json` or when `--keep` is passed.
 

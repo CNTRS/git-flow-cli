@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { formatText } from '../../../src/ui/formatters/text.formatter.js';
 
 describe('formatText', () => {

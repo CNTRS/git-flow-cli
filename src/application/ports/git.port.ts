@@ -1,5 +1,6 @@
 export type MergeResult =
-  { status: 'MERGED' } | { status: 'CONFLICT'; conflictedFiles: string[] };
+  | { status: 'MERGED' }
+  | { status: 'CONFLICT'; conflictedFiles: string[] };
 
 export interface GitPort {
   isGitRepo(): Promise<boolean>;

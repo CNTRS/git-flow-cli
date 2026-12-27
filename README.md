@@ -2,7 +2,7 @@
 
 **A local-first CLI tool for branch strategy management built for humans and AI agents.**
 
-`gfc` abstracts Git branching workflows (*Trunk-Based*, *Gitflow*, and *Oneflow*) into deterministic semantic commands. In a TTY it provides an interactive TUI powered by `@clack/prompts`; in automation or with `--json` / `-y`, it runs non-interactively with strict JSON output and atomic conflict recovery.
+`gfc` abstracts Git branching workflows (_Trunk-Based_, _Gitflow_, and _Oneflow_) into deterministic semantic commands. In a TTY it provides an interactive TUI powered by `@clack/prompts`; in automation or with `--json` / `-y`, it runs non-interactively with strict JSON output and atomic conflict recovery.
 
 ## Requirements
 
@@ -15,17 +15,20 @@
 # With npm
 npm install -g git-flow-cli
 
-# With pnpm
-pnpm add -g git-flow-cli
+# With bun
+bun add -g git-flow-cli
 ```
 
 Or build and install locally from source:
 
 ```bash
-pnpm install
-pnpm build
-pnpm pack
+bun install
+bun run build
+npm pack
 npm install -g ./git-flow-cli-0.1.0.tgz
+
+# Or compile a standalone native binary (bin/gfc)
+bun run build:bin
 ```
 
 ## Quick Start
@@ -57,17 +60,17 @@ When `--json` is passed, `stdout` emits **exclusively** valid JSON. Non-interact
 
 Configuration is stored in `.gfc.json` at the repository root and validated with Zod v4.
 
-| Strategy | Work Type | Base Branch | Finish Steps | Tag |
-| --- | --- | --- | --- | --- |
-| `trunk` | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
-| `trunk` | `hotfix` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
-| `trunk` | `release` | Unsupported | `UNSUPPORTED_WORK_TYPE` | — |
-| `gitflow` | `feature` | `develop` | `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | No |
-| `gitflow` | `release` | `develop` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `gitflow` | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `oneflow` | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
-| `oneflow` | `release` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `oneflow` | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| Strategy  | Work Type | Base Branch | Finish Steps                                                            | Tag                    |
+| --------- | --------- | ----------- | ----------------------------------------------------------------------- | ---------------------- |
+| `trunk`   | `feature` | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `trunk`   | `hotfix`  | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `trunk`   | `release` | Unsupported | `UNSUPPORTED_WORK_TYPE`                                                 | —                      |
+| `gitflow` | `feature` | `develop`   | `MERGE(develop)` → `DELETE_LOCAL_BRANCH`                                | No                     |
+| `gitflow` | `release` | `develop`   | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `gitflow` | `hotfix`  | `main`      | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `oneflow` | `feature` | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `oneflow` | `release` | `main`      | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
+| `oneflow` | `hotfix`  | `main`      | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
 
 Pass `--keep` on `finish` (or set `"deleteBranchOnFinish": false` in `.gfc.json`) to preserve the local branch.
 
@@ -100,10 +103,16 @@ Exit codes: `0` (`SUCCESS`), `1` (`ERROR`), `2` (`CONFLICT`).
 ## Development
 
 ```bash
-pnpm build       # Bundle dist/cli.js with tsdown
-pnpm typecheck   # Type-check with TypeScript
-pnpm lint        # Check formatting and lint rules with Biome
-pnpm test        # Run unit, integration, E2E, and contract tests with Vitest
+bun install              # Install dependencies
+bun run build            # Bundle dist/cli.js for Node.js/npm with bun build
+bun run build:bin        # Compile standalone native binary at bin/gfc
+bun run typecheck        # Type-check src/ (Node types) and workspace with TypeScript
+bun run lint             # Check lint and formatting rules with oxlint and oxfmt
+bun run test             # Run all test suites with bun test
+bun run test:unit        # Run unit tests
+bun run test:integration # Run infrastructure and CLI smoke tests
+bun run test:e2e         # Run end-to-end Git strategy tests
+bun run test:contract    # Run agentic contract and anti-drift tests
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design and implementation plan.

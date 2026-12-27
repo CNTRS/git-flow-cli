@@ -2,21 +2,17 @@
   "name": "git-flow-cli",
   "version": "0.1.0",
   "description": "A CLI tool for branch strategy management built for humans and AI agents.",
-  "type": "module",
-  "license": "MIT",
   "keywords": [
+    "ai-agents",
+    "branching",
+    "cli",
     "git",
     "git-flow",
-    "trunk-based",
     "gitflow",
     "oneflow",
-    "cli",
-    "ai-agents",
-    "branching"
+    "trunk-based"
   ],
-  "engines": {
-    "node": ">=24.0.0"
-  },
+  "license": "MIT",
   "bin": {
     "gfc": "./dist/cli.js"
   },
@@ -26,17 +22,24 @@
     "AI.md",
     "README.md"
   ],
+  "type": "module",
   "scripts": {
-    "build": "tsdown",
-    "dev": "tsdown --watch",
-    "typecheck": "tsc --noEmit",
-    "lint": "biome check .",
-    "lint:fix": "biome check --write .",
-    "format": "biome format --write .",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "prepack": "tsdown",
-    "prepublishOnly": "tsc --noEmit && biome check . && tsdown && vitest run"
+    "build": "rm -rf dist && bun build src/ui/cli.ts --outfile dist/cli.js --target node --format esm --packages external --sourcemap=linked --banner '#!/usr/bin/env node' && chmod +x dist/cli.js",
+    "build:bin": "mkdir -p bin && bun build src/ui/cli.ts --compile --bytecode --format esm --outfile bin/gfc",
+    "dev": "bun build src/ui/cli.ts --outfile dist/cli.js --target node --format esm --packages external --sourcemap=linked --banner '#!/usr/bin/env node' --watch",
+    "typecheck": "tsc -p tsconfig.build.json --noEmit && tsc --noEmit",
+    "lint": "oxlint && oxfmt --check",
+    "lint:fix": "oxlint --fix && oxfmt",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "bun test --timeout 25000",
+    "test:watch": "bun test --watch",
+    "test:unit": "bun test tests/unit",
+    "test:integration": "bun test --timeout 15000 tests/integration/infrastructure tests/integration/cli-smoke.test.ts",
+    "test:e2e": "bun test --timeout 25000 tests/integration/e2e",
+    "test:contract": "bun test --timeout 25000 tests/contract",
+    "prepack": "bun run build",
+    "prepublishOnly": "bun run typecheck && bun run lint && bun run build && bun run test"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
@@ -45,10 +48,13 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.12",
+    "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
-    "tsdown": "^0.23.12",
-    "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "node": ">=24.0.0"
   }
 }

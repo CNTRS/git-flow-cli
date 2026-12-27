@@ -11,9 +11,9 @@ export function isNonInteractive(
 ): boolean {
   return Boolean(
     options.json ||
-      options.yes ||
-      !stdinIsTTY ||
-      !stdoutIsTTY ||
-      env.CI === 'true',
+    options.yes ||
+    !stdinIsTTY ||
+    !stdoutIsTTY ||
+    env.CI === 'true',
   );
 }

@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execa } from 'execa';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'bun:test';
 import pkg from '../../package.json' with { type: 'json' };
 import {
   ConflictResponseSchema,
@@ -39,7 +39,7 @@ async function runGfc(cwd: string, args: string[]) {
   };
 }
 
-describe('CLI agentic contract & anti-drift', { timeout: 25_000 }, () => {
+describe('CLI agentic contract & anti-drift', () => {
   const tempDirs: string[] = [];
 
   afterEach(async () => {

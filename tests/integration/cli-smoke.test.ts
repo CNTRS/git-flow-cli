@@ -1,7 +1,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execa } from 'execa';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import pkg from '../../package.json' with { type: 'json' };
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
