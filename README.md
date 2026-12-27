@@ -2,7 +2,7 @@
 
 **A local-first CLI tool for branch strategy management built for humans and AI agents.**
 
-`gfc` abstracts Git branching workflows (*Trunk-Based*, *Gitflow*, and *Oneflow*) into deterministic semantic commands. In a TTY it provides an interactive TUI powered by `@clack/prompts`; in automation or with `--json` / `-y`, it runs non-interactively with strict JSON output and atomic conflict recovery.
+`gfc` abstracts Git branching workflows (_Trunk-Based_, _Gitflow_, and _Oneflow_) into deterministic semantic commands. In a TTY it provides an interactive TUI powered by `@clack/prompts`; in automation or with `--json` / `-y`, it runs non-interactively with strict JSON output and atomic conflict recovery.
 
 ## Requirements
 
@@ -57,17 +57,17 @@ When `--json` is passed, `stdout` emits **exclusively** valid JSON. Non-interact
 
 Configuration is stored in `.gfc.json` at the repository root and validated with Zod v4.
 
-| Strategy | Work Type | Base Branch | Finish Steps | Tag |
-| --- | --- | --- | --- | --- |
-| `trunk` | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
-| `trunk` | `hotfix` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
-| `trunk` | `release` | Unsupported | `UNSUPPORTED_WORK_TYPE` | — |
-| `gitflow` | `feature` | `develop` | `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | No |
-| `gitflow` | `release` | `develop` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `gitflow` | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `oneflow` | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
-| `oneflow` | `release` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `oneflow` | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| Strategy  | Work Type | Base Branch | Finish Steps                                                            | Tag                    |
+| --------- | --------- | ----------- | ----------------------------------------------------------------------- | ---------------------- |
+| `trunk`   | `feature` | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `trunk`   | `hotfix`  | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `trunk`   | `release` | Unsupported | `UNSUPPORTED_WORK_TYPE`                                                 | —                      |
+| `gitflow` | `feature` | `develop`   | `MERGE(develop)` → `DELETE_LOCAL_BRANCH`                                | No                     |
+| `gitflow` | `release` | `develop`   | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `gitflow` | `hotfix`  | `main`      | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `oneflow` | `feature` | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `oneflow` | `release` | `main`      | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
+| `oneflow` | `hotfix`  | `main`      | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
 
 Pass `--keep` on `finish` (or set `"deleteBranchOnFinish": false` in `.gfc.json`) to preserve the local branch.
 
