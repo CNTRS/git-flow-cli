@@ -126,12 +126,13 @@ Planned milestones in priority order (see section 10 of [ARCHITECTURE.md](ARCHIT
 - [x] **GitHub Actions CI** — Continuous validation workflow (`typecheck`, `oxlint`, `oxfmt --check`, `build`, `build:bin`, and `bun test`).
 - [ ] **Static Website with Astro** — `website/` workspace with dual Human/Agent landing page, strategy & AI contract docs, and static asset hosting.
 - [ ] **Native Binaries CD & `install.sh`** — Cross-platform `bun build --compile` binaries published to GitHub Releases with SHA-256 checksums and `install.sh`.
+- [ ] **Source Branch Synchronization (`gfc sync`, merge mode)** — Strategy-aware upstream sync (`planSync`, including `release ← main` in Gitflow), `upToDate` fast-path, and full conflict recovery via `gfc-state`, `snapshots`, `gfc continue`, and `gfc abort`.
 - [ ] **`finish --squash` Integration** — Squash merge support in `StepRunner` (`SQUASH_MSG` conflict handling, `git reset --merge` rollback, and optional `.gfc.json` default).
-- [ ] **Opt-in Remote Synchronization** — Explicit `--fetch`, `--push`, and `--delete-remote` flags while preserving local-first defaults.
+- [ ] **Opt-in Remote Synchronization** — Explicit `--fetch` (on `start` and `sync`), `--push`, and `--delete-remote` flags while preserving local-first defaults.
 - [ ] **`github-flow` Strategy** — Direct `main` integration with short-lived branches and optional prefixes.
 - [ ] **`env` Strategy (`gfc promote`)** — Environment branching (`main → staging → production`) with `gfc promote` and hotfix back-merges.
 - [ ] **`gitlab-flow` Strategy** — Upstream-first workflow linked to deployment environment branches, reusing `gfc promote`.
-- [ ] **`finish --rebase` Integration** — Iterative multi-commit rebase conflict handling (`REBASE_HEAD`) and `workBranch` snapshot rollback.
+- [ ] **`--rebase` Integration (`finish --rebase` & `sync --rebase`)** — Iterative multi-commit rebase conflict handling (`REBASE_HEAD`), `workBranch` snapshot rollback in `continue`/`abort`, and optional `.gfc.json` defaults.
 
 ## License
 

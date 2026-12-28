@@ -659,32 +659,37 @@ Tras completar las Fases 0–6 y la migración del toolchain a **Bun + Oxc**, la
    - **Alcance:** Compilación multi-plataforma mediante `bun build --compile` (`linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, `win32-x64`), publicación en GitHub Releases con checksums SHA-256 y script instalador (`curl -fsSL <url>/install.sh | sh`) que detecta OS/arquitectura, valida el checksum e instala `gfc` en `~/.local/bin` (o `/usr/local/bin`).
    - **Dependencias:** Conecta con el CI en GitHub Actions y con la web estática con Astro (publicación y enlace del instalador).
 
-4. **Integración `finish --squash`**
+4. **Sincronización con Rama Origen (`gfc sync`, modo `merge`)**
    - **Valor:** Muy Alto · **Esfuerzo:** Medio-Bajo · **Riesgo:** Bajo
-   - **Alcance:** Soporte de la operación `SQUASH` en `StepRunner` (`git merge --squash`, detección de conflictos vía `SQUASH_MSG`, rollback con `git reset --merge` y borrado local con `deleteLocalBranch({ force: true })`), además de configuración por defecto opcional en `.gfc.json`.
+   - **Alcance:** Comando `gfc sync` que detecta la rama activa (`detectWorkType`), resuelve su rama origen según la estrategia (`planSync`, incluyendo `release ← main` en `gitflow` para absorber únicamente hotfixes de producción), detecta si ya está al día (`upToDate`) e integra los cambios mediante merge sobre `workBranch` con soporte completo de conflictos (`exitCode: 2`), `snapshots[workBranch]`, `gfc continue` y `gfc abort`.
+   - **Dependencias:** Ninguna; reutiliza el `StepRunner`, la detección de `MERGE_HEAD` y el rollback por `snapshots` existentes.
+
+5. **Integración `finish --squash`**
+   - **Valor:** Muy Alto · **Esfuerzo:** Medio-Bajo · **Riesgo:** Bajo
+   - **Alcance:** Soporte de la operación `SQUASH` en `StepRunner` exclusivamente para `finish` (`git merge --squash`, detección de conflictos vía `SQUASH_MSG`, rollback con `git reset --merge` y borrado local con `deleteLocalBranch({ force: true })`), además de configuración por defecto opcional en `.gfc.json`.
    - **Dependencias:** Ninguna; `FlowOperationSchema` y `GitPort.deleteLocalBranch` ya están preparados en el dominio.
 
-5. **Sincronización Remota Opt-in**
+6. **Sincronización Remota Opt-in**
    - **Valor:** Alto · **Esfuerzo:** Medio · **Riesgo:** Medio
-   - **Alcance:** Flags explícitos `--fetch` (en `start`), `--push` y `--delete-remote` (en `finish`), manteniendo _local-first_ por defecto. Los pasos de red se ejecutan siempre al final del `StepRunner` (una vez completados los merges locales) y se validan en tests contra repositorios `git --bare` locales.
+   - **Alcance:** Flags explícitos `--fetch` (en `start` y `sync`), `--push` y `--delete-remote` (en `finish`), manteniendo _local-first_ por defecto. Los pasos de red se ejecutan de forma segura respecto al `StepRunner` y se validan en tests contra repositorios `git --bare` locales.
    - **Dependencias:** Ninguna.
 
-6. **Estrategia `github-flow`**
+7. **Estrategia `github-flow`**
    - **Valor:** Medio-Alto · **Esfuerzo:** Bajo · **Riesgo:** Muy Bajo
    - **Alcance:** Integración directa sobre `main` con ramas cortas descriptivas (con prefijos opcionales), reutilizando `GitStrategy` y `StepRunner` sin añadir comandos nuevos.
    - **Dependencias:** Aprovecha `finish --squash` y la sincronización remota opt-in (`--push`) para diferenciarse de `trunk` en flujos orientados a Pull Requests.
 
-7. **Estrategia `env` (Environment Branching + `gfc promote`)**
+8. **Estrategia `env` (Environment Branching + `gfc promote`)**
    - **Valor:** Medio-Alto · **Esfuerzo:** Medio-Alto · **Riesgo:** Bajo-Medio
    - **Alcance:** Ramas longevas por entorno (`main → staging → production`), nuevo comando `gfc promote` y propagación _back-merge_ de `hotfix`, reutilizando el `StepRunner` multi-merge y el sistema de `snapshots` actuales.
    - **Dependencias:** Ninguna bloqueante (se beneficia opcionalmente de la sincronización remota opt-in).
 
-8. **Estrategia `gitlab-flow`**
+9. **Estrategia `gitlab-flow`**
    - **Valor:** Medio-Bajo · **Esfuerzo:** Bajo-Medio · **Riesgo:** Bajo
    - **Alcance:** Flujo _upstream-first_ sobre `main` vinculado a ramas de entorno de despliegue.
    - **Dependencias:** Reutiliza directamente la primitiva `gfc promote` y la infraestructura de promoción introducidas en la estrategia `env`.
 
-9. **Integración `finish --rebase`**
-   - **Valor:** Medio · **Esfuerzo:** Medio-Alto · **Riesgo:** Medio-Alto
-   - **Alcance:** Soporte de `REBASE` con resolución iterativa de conflictos commit a commit (`REBASE_HEAD` en `continue` y `git rebase --abort` en `abort`) y snapshot adicional de `workBranch` para garantizar un rollback íntegro.
-   - **Dependencias:** Recomendable abordar tras estabilizar `finish --squash`.
+10. **Integración `--rebase` (`finish --rebase` y `sync --rebase`)**
+    - **Valor:** Medio-Alto · **Esfuerzo:** Medio-Alto · **Riesgo:** Medio-Alto
+    - **Alcance:** Soporte de `REBASE` en `StepRunner` con resolución iterativa de conflictos commit a commit (`REBASE_HEAD` en `continue` y `git rebase --abort` + restauración de `snapshots[workBranch]` en `abort`), habilitando `--rebase` tanto en `finish` como en `gfc sync`, además de configuración por defecto opcional en `.gfc.json`.
+    - **Dependencias:** Extiende `gfc sync` (punto 4) con el modo `--rebase`; recomendable abordar tras estabilizar `finish --squash`.
