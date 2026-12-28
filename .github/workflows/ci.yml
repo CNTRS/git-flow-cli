@@ -40,3 +40,14 @@ jobs:
 
       - name: Typecheck
         run: bun run typecheck
+
+      - name: Build Node.js CLI bundle
+        run: bun run build
+
+      - name: Build native binary
+        run: bun run build:bin
+
+      - name: Smoke test native binary
+        run: |
+          ./bin/gfc --version
+          ./bin/gfc --describe > /dev/null
