@@ -1,5 +1,7 @@
 # `gfc` (`git-flow-cli`)
 
+[![CI](https://github.com/CNTRS/git-flow-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/CNTRS/git-flow-cli/actions/workflows/ci.yml)
+
 **A local-first CLI tool for branch strategy management built for humans and AI agents.**
 
 `gfc` abstracts Git branching workflows (_Trunk-Based_, _Gitflow_, and _Oneflow_) into deterministic semantic commands. In a TTY it provides an interactive TUI powered by `@clack/prompts`; in automation or with `--json` / `-y`, it runs non-interactively with strict JSON output and atomic conflict recovery.
@@ -121,7 +123,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design and implementation pl
 
 Planned milestones in priority order (see section 10 of [ARCHITECTURE.md](ARCHITECTURE.md#10-roadmap-y-siguientes-iteraciones) for scope, value, effort, risk, and dependencies):
 
-- [ ] **GitHub Actions CI** — Continuous validation workflow (`typecheck`, `oxlint`, `oxfmt --check`, `build`, `build:bin`, and `bun test`).
+- [x] **GitHub Actions CI** — Continuous validation workflow (`typecheck`, `oxlint`, `oxfmt --check`, `build`, `build:bin`, and `bun test`).
 - [ ] **Static Website with Astro** — `website/` workspace with dual Human/Agent landing page, strategy & AI contract docs, and static asset hosting.
 - [ ] **Native Binaries CD & `install.sh`** — Cross-platform `bun build --compile` binaries published to GitHub Releases with SHA-256 checksums and `install.sh`.
 - [ ] **`finish --squash` Integration** — Squash merge support in `StepRunner` (`SQUASH_MSG` conflict handling, `git reset --merge` rollback, and optional `.gfc.json` default).

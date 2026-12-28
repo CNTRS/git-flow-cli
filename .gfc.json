@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "strategy": "oneflow",
+  "mainBranch": "main",
+  "prefixes": {
+    "feature": "feature/",
+    "hotfix": "hotfix/",
+    "release": "release/"
+  },
+  "versionTagPrefix": "v",
+  "deleteBranchOnFinish": true
+}
