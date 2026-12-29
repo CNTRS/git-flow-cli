@@ -134,6 +134,7 @@ Planned milestones in priority order (see section 10 of [ARCHITECTURE.md](ARCHIT
 - [ ] **`env` Strategy (`gfc promote`)** — Environment branching (`main → staging → production`) with `gfc promote` and hotfix back-merges.
 - [ ] **`gitlab-flow` Strategy** — Upstream-first workflow linked to deployment environment branches, reusing `gfc promote`.
 - [ ] **`--rebase` Integration (`finish --rebase` & `sync --rebase`)** — Iterative multi-commit rebase conflict handling (`REBASE_HEAD`), `workBranch` snapshot rollback in `continue`/`abort`, and optional `.gfc.json` defaults.
+- [ ] **Centralized & Code-Generated Documentation (`docs/`)** — Root `docs/` source generated from `command-registry.ts`, `errors.ts`, and Zod v4 schemas to feed `AI.md`, `skills/gfc/`, and the Astro website via Content Layer without manual duplication.
 
 ## License
 
