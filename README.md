@@ -135,6 +135,7 @@ Planned milestones in priority order (see section 10 of [ARCHITECTURE.md](ARCHIT
 - [ ] **`gitlab-flow` Strategy** — Upstream-first workflow linked to deployment environment branches, reusing `gfc promote`.
 - [ ] **`--rebase` Integration (`finish --rebase` & `sync --rebase`)** — Iterative multi-commit rebase conflict handling (`REBASE_HEAD`), `workBranch` snapshot rollback in `continue`/`abort`, and optional `.gfc.json` defaults.
 - [ ] **Centralized & Code-Generated Documentation (`docs/`)** — Root `docs/` source generated from `command-registry.ts`, `errors.ts`, and Zod v4 schemas to feed `AI.md`, `skills/gfc/`, and the Astro website via Content Layer without manual duplication.
+- [ ] **Native Core Migration to Rust (Long-Term / Blocked)** — Port `domain/`, `application/`, `infrastructure/`, and `ui/` to Rust (`clap`, `serde`, `schemars`, `strum`, `cliclack`, `cargo-zigbuild`) preserving Clean Architecture and JSON/`exitCode` contracts to shrink standalone binaries to ~1.5–3 MB; blocked until the functional roadmap stabilizes and Rust familiarity ensures maintainability.
 
 ## License
 

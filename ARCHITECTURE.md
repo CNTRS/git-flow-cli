@@ -698,3 +698,8 @@ Tras completar las Fases 0–6 y la migración del toolchain a **Bun + Oxc**, la
     - **Valor:** Medio-Alto · **Esfuerzo:** Medio-Bajo · **Riesgo:** Muy Bajo
     - **Alcance:** Carpeta centralizada `docs/` en la raíz del repositorio con generación automática de Markdown (`docs:gen`) para referencias de comandos, flags, estrategias, esquemas JSON y catálogo de `errorCode` a partir de `command-registry.ts`, `errors.ts` y los modelos Zod v4. Unifica la fuente de contenido que alimenta `AI.md`, `skills/gfc/references/COMMANDS.md` y `website/` (consumiendo `../docs` directamente mediante el Content Layer de Astro sin duplicar archivos).
     - **Dependencias:** Se apoya en la web estática con Astro (punto 2) y en los tests de contrato existentes en `tests/contract/`.
+
+12. **Migración Nativa del Core a Rust (Largo Plazo — Bloqueada)**
+    - **Valor:** Medio-Alto · **Esfuerzo:** Alto · **Riesgo:** Medio
+    - **Alcance:** Port del core del CLI (`domain/`, `application/`, `infrastructure/`, `ui/`) a Rust (`clap`, `serde`, `schemars`, `strum`, `cliclack`, `cargo-zigbuild`) preservando el scaffolding modular de Clean Architecture y el contrato JSON/`exitCode` para reducir binarios standalone de ~66–76 MB a ~1.5–3 MB manteniendo `--describe` (JSON Schema) y la generación de documentación desde tipos.
+    - **Dependencias / Condición de bloqueo:** Bloqueada hasta estabilizar el roadmap funcional en TypeScript y adquirir conocimientos básicos de Rust que garanticen su mantenimiento; la suite existente de tests de caja negra (E2E y contrato) validará el 100% de paridad.
