@@ -14,6 +14,18 @@
 
 ## Installation
 
+### Standalone Native Binary (Recommended)
+
+Install on **Linux (glibc/musl, including WSL)** or **macOS (Apple Silicon / Intel)** with mandatory SHA-256 verification:
+
+```bash
+curl -fsSL https://cntrs.github.io/git-flow-cli/install.sh | sh
+```
+
+On **Windows (native)**, download `gfc-win32-x64.zip` from [GitHub Releases](https://github.com/CNTRS/git-flow-cli/releases) and verify it against `checksums.txt`.
+
+### Package Managers
+
 ```bash
 # With npm
 npm install -g git-flow-cli
@@ -126,7 +138,7 @@ Planned milestones in priority order (see section 10 of [ARCHITECTURE.md](ARCHIT
 
 - [x] **GitHub Actions CI** — Continuous validation workflow (`typecheck`, `oxlint`, `oxfmt --check`, `build`, `build:bin`, and `bun test`).
 - [x] **Static Website with Astro** — `website/` workspace with dual Human/Agent landing page, strategy & AI contract docs, and static asset hosting.
-- [ ] **Native Binaries CD & `install.sh`** — Cross-platform `bun build --compile` binaries published to GitHub Releases with SHA-256 checksums and `install.sh`.
+- [x] **Native Binaries CD & `install.sh`** — Cross-platform `bun build --compile` binaries published to GitHub Releases with SHA-256 checksums and `install.sh`.
 - [ ] **Source Branch Synchronization (`gfc sync`, merge mode)** — Strategy-aware upstream sync (`planSync`, including `release ← main` in Gitflow), `upToDate` fast-path, and full conflict recovery via `gfc-state`, `snapshots`, `gfc continue`, and `gfc abort`.
 - [ ] **`finish --squash` Integration** — Squash merge support in `StepRunner` (`SQUASH_MSG` conflict handling, `git reset --merge` rollback, and optional `.gfc.json` default).
 - [ ] **Opt-in Remote Synchronization** — Explicit `--fetch` (on `start` and `sync`), `--push`, and `--delete-remote` flags while preserving local-first defaults.
@@ -135,6 +147,7 @@ Planned milestones in priority order (see section 10 of [ARCHITECTURE.md](ARCHIT
 - [ ] **`gitlab-flow` Strategy** — Upstream-first workflow linked to deployment environment branches, reusing `gfc promote`.
 - [ ] **`--rebase` Integration (`finish --rebase` & `sync --rebase`)** — Iterative multi-commit rebase conflict handling (`REBASE_HEAD`), `workBranch` snapshot rollback in `continue`/`abort`, and optional `.gfc.json` defaults.
 - [ ] **Centralized & Code-Generated Documentation (`docs/`)** — Root `docs/` source generated from `command-registry.ts`, `errors.ts`, and Zod v4 schemas to feed `AI.md`, `skills/gfc/`, and the Astro website via Content Layer without manual duplication.
+- [ ] **Native Core Migration to Rust (Long-Term / Blocked)** — Port `domain/`, `application/`, `infrastructure/`, and `ui/` to Rust (`clap`, `serde`, `schemars`, `strum`, `cliclack`, `cargo-zigbuild`) preserving Clean Architecture and JSON/`exitCode` contracts to shrink standalone binaries to ~1.5–3 MB; blocked until the functional roadmap stabilizes and Rust familiarity ensures maintainability.
 
 ## License
 

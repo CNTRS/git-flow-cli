@@ -10,27 +10,34 @@ description: Install gfc via curl and run your first human or AI agent branching
 
 ## Requirements
 
-- **Operating System:** **Linux** (`x64` or `arm64`) — *macOS and Windows prebuilt binaries coming soon*
+- **Operating System:**
+  - **Linux** (`x64` / `arm64`, both `glibc` and `musl` / Alpine — **WSL/WSL2** uses the Linux build automatically)
+  - **macOS** (`arm64` Apple Silicon and `x64` Intel)
+  - **Windows** (`x64` native — download `gfc-win32-x64.zip` from [GitHub Releases](https://github.com/CNTRS/git-flow-cli/releases))
 - **Git** (`2.23+` recommended)
-- `curl` and `sha256sum` for binary installation
+- `curl`, `tar`, and `sha256sum` (or `shasum` on macOS) for the shell installer
 
 ## Installation
 
-Install the standalone `gfc` binary on Linux using the official shell installer:
+Install the standalone `gfc` binary on **Linux (including WSL)** or **macOS** using the official shell installer:
 
 ```bash
 curl -fsSL https://cntrs.github.io/git-flow-cli/install.sh | sh
 ```
 
-:::note[Platform Availability]
-Prebuilt standalone binaries are currently available for **Linux** only. Support for **macOS** and **Windows** is coming soon.
-:::
+By default, the installer detects your OS, CPU architecture, and C library (`glibc` vs `musl` on Linux), downloads the `.tar.gz` archive and `checksums.txt`, **verifies the SHA-256 checksum**, installs `gfc` atomically into `~/.local/bin/gfc`, and runs `gfc --version` to verify startup.
 
-By default, the installer verifies your Linux architecture, checks the SHA-256 checksum, and places `gfc` in `~/.local/bin/gfc`.
+### WSL Note
+
+If you work in **WSL/WSL2** on Windows, run the `curl` command above **inside your WSL shell** — `uname -s` reports `Linux`, so the installer automatically picks the native Linux ELF binary for fast Git operations.
+
+### Windows (Native PowerShell / CMD)
+
+Download `gfc-win32-x64.zip` from [GitHub Releases](https://github.com/CNTRS/git-flow-cli/releases), verify its hash against `checksums.txt`, extract `gfc.exe`, and place it on your `PATH`.
 
 ### Installer Options
 
-You can customize the target directory or pin a specific release version with environment variables:
+You can customize the target directory, release version, or Linux C library with environment variables:
 
 ```bash
 # Custom installation directory
@@ -38,6 +45,9 @@ curl -fsSL https://cntrs.github.io/git-flow-cli/install.sh | GFC_INSTALL_DIR=/us
 
 # Pin a specific version
 curl -fsSL https://cntrs.github.io/git-flow-cli/install.sh | GFC_VERSION=0.1.0 sh
+
+# Force musl or gnu libc variant on Linux
+curl -fsSL https://cntrs.github.io/git-flow-cli/install.sh | GFC_LIBC=musl sh
 ```
 
 Verify the installation:
