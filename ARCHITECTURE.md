@@ -693,3 +693,8 @@ Tras completar las Fases 0–6 y la migración del toolchain a **Bun + Oxc**, la
     - **Valor:** Medio-Alto · **Esfuerzo:** Medio-Alto · **Riesgo:** Medio-Alto
     - **Alcance:** Soporte de `REBASE` en `StepRunner` con resolución iterativa de conflictos commit a commit (`REBASE_HEAD` en `continue` y `git rebase --abort` + restauración de `snapshots[workBranch]` en `abort`), habilitando `--rebase` tanto en `finish` como en `gfc sync`, además de configuración por defecto opcional en `.gfc.json`.
     - **Dependencias:** Extiende `gfc sync` (punto 4) con el modo `--rebase`; recomendable abordar tras estabilizar `finish --squash`.
+
+11. **Documentación Centralizada y Autogenerada desde Código (`docs/`)**
+    - **Valor:** Medio-Alto · **Esfuerzo:** Medio-Bajo · **Riesgo:** Muy Bajo
+    - **Alcance:** Carpeta centralizada `docs/` en la raíz del repositorio con generación automática de Markdown (`docs:gen`) para referencias de comandos, flags, estrategias, esquemas JSON y catálogo de `errorCode` a partir de `command-registry.ts`, `errors.ts` y los modelos Zod v4. Unifica la fuente de contenido que alimenta `AI.md`, `skills/gfc/references/COMMANDS.md` y `website/` (consumiendo `../docs` directamente mediante el Content Layer de Astro sin duplicar archivos).
+    - **Dependencias:** Se apoya en la web estática con Astro (punto 2) y en los tests de contrato existentes en `tests/contract/`.

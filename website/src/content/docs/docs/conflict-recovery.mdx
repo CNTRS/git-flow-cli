@@ -1,0 +1,62 @@
+---
+title: Conflict Recovery (continue / abort)
+description: How gfc handles merge conflicts atomically across single-merge and multi-merge workflows.
+---
+
+When a `finish` operation encounters merge conflicts, `gfc` **never blindly aborts or leaves undocumented partial merges behind**. Instead, it pauses deterministically, persists an atomic flow state file, and exits with code **`2`** (`CONFLICT`) so a developer or AI agent can inspect and resolve the conflicted files using standard Git tools.
+
+## Lifecycle of a Conflicted Flow
+
+1. **Pre-flight check:** `gfc` verifies that the working tree has no uncommitted tracked modifications (`DIRTY_WORKING_TREE` if dirty).
+2. **Snapshot capture:** Before executing step 1, `gfc` records the starting commit SHA of every target branch involved in the plan (`snapshots`).
+3. **Conflict detection:** If `git merge --no-ff` conflicts:
+   - `gfc` resolves the worktree-safe state path via `git rev-parse --git-path gfc-state` (compatible with normal repos, `git worktree`, submodules, and subdirectories).
+   - Writes `gfc-state` atomically (temporary file in the same directory + `rename`).
+   - Leaves Git in its native `MERGING` state and exits with **`exitCode: 2`**.
+4. **Resolution:** Resolve conflict markers in the files listed under `conflictedFiles` and stage them with `git add <files>`.
+5. **Resume or Roll Back:**
+   - Run `gfc continue` (`gfc continue --json`) to commit the merge and execute all `remainingSteps`.
+   - Or run `gfc abort` (`gfc abort --json`) to roll back the entire flow across every branch and tag.
+
+## Structure of `gfc-state`
+
+```json
+{
+  "version": 1,
+  "pendingAction": "HOTFIX_FINISH",
+  "strategy": "gitflow",
+  "workBranch": "hotfix/1.2.1",
+  "originalBranch": "hotfix/1.2.1",
+  "operation": "MERGE",
+  "tagName": "v1.2.1",
+  "snapshots": {
+    "main": "a1b2c3d4e5f6...",
+    "develop": "f6e5d4c3b2a1..."
+  },
+  "completedSteps": [
+    { "type": "MERGE", "targetBranch": "main" },
+    { "type": "CREATE_TAG", "tagName": "v1.2.1" }
+  ],
+  "remainingSteps": [
+    { "type": "MERGE", "targetBranch": "develop" },
+    { "type": "DELETE_LOCAL_BRANCH", "branch": "hotfix/1.2.1" }
+  ]
+}
+```
+
+## Full Rollback Semantics (`gfc abort`)
+
+Even in multi-step Gitflow finishes where `main` was already merged and tagged before `develop` conflicted, `gfc abort` restores total consistency:
+
+1. If `MERGE_HEAD` is present, runs `git merge --abort`.
+2. Resets every modified branch (`main`, `develop`, etc.) back to its exact pre-flow commit SHA recorded in `snapshots`.
+3. Deletes `tagName` locally if `CREATE_TAG` was already recorded in `completedSteps`.
+4. Checks out `originalBranch` and removes `gfc-state`.
+
+## Reconciling Manual Git Commands
+
+`gfc` handles common manual interventions gracefully:
+
+- **`gfc continue` with unresolved files:** Checks `git diff --name-only --diff-filter=U`. If unmerged paths remain, `gfc` refuses to commit and returns `exitCode: 2` (`CONFLICT`) again with the updated `conflictedFiles` list.
+- **`gfc continue` after a manual `git commit`:** If a user resolved conflicts and ran `git commit` manually (`MERGE_HEAD` no longer exists, and the step's merge is complete), `gfc continue` detects the completed merge and proceeds with the remaining steps.
+- **Orphaned state (`staleFlow`):** If someone ran `git merge --abort` manually without `gfc abort`, `gfc status --json` sets `"staleFlow": true` (and `continue` returns `STALE_FLOW_STATE`), guiding you to run `gfc abort` to clean up safely.

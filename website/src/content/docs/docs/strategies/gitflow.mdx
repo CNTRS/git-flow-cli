@@ -1,0 +1,63 @@
+---
+title: Gitflow Strategy
+description: Dual main and develop branches with version-tagged releases and automated back-merges.
+---
+
+The `gitflow` strategy implements Vincent Driessen's classic **Gitflow** branching model with two permanent branches (`main` for production history and `develop` for ongoing integration), plus structured `feature/*`, `release/*`, and `hotfix/*` lifecycles.
+
+## When to Use `gitflow`
+
+- Projects with scheduled release trains, QA stabilization windows on `release/*` branches, or strict separation between production-ready code (`main`) and next-iteration work (`develop`).
+- Teams where manual dual-merges (`main` + tag + back-merge into `develop`) are error-prone and benefit most from `gfc`'s multi-step state machine.
+
+## Initialization
+
+Ensure both `main` and `develop` exist locally before running `start` or `finish`:
+
+```bash
+gfc init --strategy gitflow --main main --develop develop --json
+```
+
+## Supported Workflows
+
+### 1. Feature (`develop` → `develop`)
+
+```bash
+gfc feature start billing-webhooks --json
+# commit changes...
+gfc feature finish --json
+```
+
+**Step pipeline:** `MERGE(develop)` → `DELETE_LOCAL_BRANCH(feature/billing-webhooks)`
+
+### 2. Release (`develop` → `main` + Tag + `develop`)
+
+```bash
+gfc release start 1.4.0 --json
+# bump version metadata / stabilize...
+gfc release finish --json
+```
+
+**Step pipeline:**
+1. `MERGE(main)` — Merges `release/1.4.0` into `main`.
+2. `CREATE_TAG(v1.4.0)` — Tags `main` using `versionTagPrefix` (`v` by default).
+3. `MERGE(develop)` — Back-merges `release/1.4.0` into `develop`.
+4. `DELETE_LOCAL_BRANCH(release/1.4.0)` — Removes the local release branch.
+
+### 3. Hotfix (`main` → `main` + Tag + `develop`)
+
+```bash
+gfc hotfix start 1.4.1 --json
+# commit production fix...
+gfc hotfix finish --json
+```
+
+**Step pipeline:**
+1. `MERGE(main)` — Merges `hotfix/1.4.1` into `main`.
+2. `CREATE_TAG(v1.4.1)` — Tags `main` with `v1.4.1`.
+3. `MERGE(develop)` — Propagates the fix back into `develop`.
+4. `DELETE_LOCAL_BRANCH(hotfix/1.4.1)` — Removes the local hotfix branch.
+
+:::tip[Multi-Merge Conflict Safety]
+If step 1 (`MERGE(main)`) and step 2 (`CREATE_TAG(v1.4.1)`) succeed, but step 3 (`MERGE(develop)`) conflicts with ongoing work on `develop`, `gfc` pauses at `develop` with `exitCode: 2`. Running `gfc continue` resumes from step 3 without re-running step 1 or recreating the tag; running `gfc abort` rolls back **both** `develop` and `main` to their pre-finish SHAs and deletes `v1.4.1`.
+:::

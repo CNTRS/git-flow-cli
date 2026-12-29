@@ -1,0 +1,117 @@
+---
+title: JSON Contract & Schemas
+description: Non-interactive execution rules, stdout/stderr isolation, and exact JSON payloads per exit code.
+---
+
+When operating non-interactively, `gfc` behaves as a strict JSON state machine.
+
+## Automatic Non-Interactive Detection
+
+Interactive TUI prompts (`@clack/prompts`) are disabled whenever **any** of the following conditions holds:
+
+- `--json` is passed (also switches `stdout` to JSON-only mode).
+- `-y` / `--yes` is passed (uses safe defaults where defined; fails with `MISSING_REQUIRED_ARGUMENT` when a required input has no default).
+- `CI=true` is set in the environment.
+- Either `process.stdin.isTTY` or `process.stdout.isTTY` is falsy (e.g. spawned by an AI agent tool runner).
+
+## Strict `stdout` / `stderr` Separation
+
+When `--json` is active:
+- `stdout` emits **exclusively** a single valid JSON object and nothing else.
+- Process exit code always matches the top-level `"exitCode"` property (`0`, `1`, or `2`).
+
+## Exit Code Semantics & Response Shapes
+
+### `exitCode: 0` — `SUCCESS`
+
+#### `gfc status --json`
+
+```json
+{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "STATUS",
+  "initialized": true,
+  "strategy": "oneflow",
+  "currentBranch": "feature/auth-jwt",
+  "workType": "feature",
+  "isDirty": false,
+  "pendingFlow": null,
+  "staleFlow": false,
+  "recommendedAction": "gfc feature finish --json"
+}
+```
+
+#### `gfc feature start auth-jwt --json`
+
+```json
+{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "FEATURE_START",
+  "strategy": "oneflow",
+  "baseBranch": "main",
+  "currentBranch": "feature/auth-jwt",
+  "message": "Created and switched to branch 'feature/auth-jwt' from 'main'."
+}
+```
+
+#### `gfc feature finish --json`
+
+```json
+{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "FEATURE_FINISH",
+  "currentBranch": "main",
+  "deletedBranch": "feature/auth-jwt",
+  "message": "Merged 'feature/auth-jwt' into 'main' and deleted local branch 'feature/auth-jwt'."
+}
+```
+
+#### `gfc abort --json`
+
+```json
+{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "ABORT",
+  "abortedAction": "HOTFIX_FINISH",
+  "currentBranch": "hotfix/1.2.1",
+  "restoredBranches": ["main", "develop"],
+  "removedTag": "v1.2.1",
+  "message": "Aborted 'HOTFIX_FINISH' and restored repository to its previous state."
+}
+```
+
+### `exitCode: 1` — `ERROR`
+
+Returned when validation or a Git precondition fails. Always includes a closed `errorCode` from the [Error Codes Catalog](/git-flow-cli/docs/reference/error-codes/) and an optional `recommendedAction`:
+
+```json
+{
+  "status": "ERROR",
+  "exitCode": 1,
+  "errorCode": "BRANCH_TYPE_MISMATCH",
+  "message": "Current branch 'feature/auth-jwt' is not a 'release' branch.",
+  "recommendedAction": "gfc feature finish --json"
+}
+```
+
+### `exitCode: 2` — `CONFLICT`
+
+Returned **only** by `finish` commands and `gfc continue` when a merge conflict requires human or agent resolution:
+
+```json
+{
+  "status": "CONFLICT",
+  "exitCode": 2,
+  "action": "HOTFIX_FINISH",
+  "pendingStateFile": ".git/gfc-state",
+  "conflictedFiles": ["src/auth.ts", "package.json"],
+  "completedSteps": ["MERGE:main", "CREATE_TAG:v1.2.1"],
+  "remainingSteps": ["MERGE:develop", "DELETE_LOCAL_BRANCH:hotfix/1.2.1"],
+  "message": "Merge conflicts detected while merging into 'develop'. Resolve conflicts, stage files, and run 'gfc continue --json'.",
+  "recommendedAction": "gfc continue --json"
+}
+```

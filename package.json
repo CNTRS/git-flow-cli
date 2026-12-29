@@ -38,6 +38,9 @@
     "test:integration": "bun test --timeout 15000 tests/integration/infrastructure tests/integration/cli-smoke.test.ts",
     "test:e2e": "bun test --timeout 25000 tests/integration/e2e",
     "test:contract": "bun test --timeout 25000 tests/contract",
+    "web:dev": "bun --cwd website run dev",
+    "web:build": "bun run build && bun --cwd website run build",
+    "web:check": "bun --cwd website run check",
     "prepack": "bun run build",
     "prepublishOnly": "bun run typecheck && bun run lint && bun run build && bun run test"
   },

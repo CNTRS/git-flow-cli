@@ -1,0 +1,362 @@
+---
+const strategies = [
+  {
+    id: 'trunk',
+    name: 'Trunk-Based',
+    key: 'trunk',
+    summary:
+      'Continuous integration onto a single main branch using short-lived feature and hotfix branches. Releases are intentionally disallowed (UNSUPPORTED_WORK_TYPE).',
+    config: `{
+  "version": 1,
+  "strategy": "trunk",
+  "mainBranch": "main",
+  "prefixes": {
+    "feature": "feature/",
+    "hotfix": "hotfix/"
+  },
+  "deleteBranchOnFinish": true
+}`,
+    flows: [
+      {
+        type: 'feature',
+        base: 'main',
+        steps: ['MERGE(main)', 'DELETE_LOCAL_BRANCH'],
+      },
+      {
+        type: 'hotfix',
+        base: 'main',
+        steps: ['MERGE(main)', 'DELETE_LOCAL_BRANCH'],
+      },
+      {
+        type: 'release',
+        base: '—',
+        steps: ['UNSUPPORTED_WORK_TYPE (exitCode: 1)'],
+        unsupported: true,
+      },
+    ],
+  },
+  {
+    id: 'gitflow',
+    name: 'Gitflow',
+    key: 'gitflow',
+    summary:
+      'Dual long-lived branches (main + develop) with version-tagged releases and production hotfixes that automatically back-merge into develop.',
+    config: `{
+  "version": 1,
+  "strategy": "gitflow",
+  "mainBranch": "main",
+  "developBranch": "develop",
+  "prefixes": {
+    "feature": "feature/",
+    "hotfix": "hotfix/",
+    "release": "release/"
+  },
+  "versionTagPrefix": "v",
+  "deleteBranchOnFinish": true
+}`,
+    flows: [
+      {
+        type: 'feature',
+        base: 'develop',
+        steps: ['MERGE(develop)', 'DELETE_LOCAL_BRANCH'],
+      },
+      {
+        type: 'release',
+        base: 'develop',
+        steps: [
+          'MERGE(main)',
+          'CREATE_TAG(vX.Y.Z)',
+          'MERGE(develop)',
+          'DELETE_LOCAL_BRANCH',
+        ],
+      },
+      {
+        type: 'hotfix',
+        base: 'main',
+        steps: [
+          'MERGE(main)',
+          'CREATE_TAG(vX.Y.Z)',
+          'MERGE(develop)',
+          'DELETE_LOCAL_BRANCH',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'oneflow',
+    name: 'Oneflow',
+    key: 'oneflow',
+    summary:
+      'Single long-lived main branch combining simplicity with tagged release and hotfix workflows — no separate develop branch to maintain.',
+    config: `{
+  "version": 1,
+  "strategy": "oneflow",
+  "mainBranch": "main",
+  "prefixes": {
+    "feature": "feature/",
+    "hotfix": "hotfix/",
+    "release": "release/"
+  },
+  "versionTagPrefix": "v",
+  "deleteBranchOnFinish": true
+}`,
+    flows: [
+      {
+        type: 'feature',
+        base: 'main',
+        steps: ['MERGE(main)', 'DELETE_LOCAL_BRANCH'],
+      },
+      {
+        type: 'release',
+        base: 'main',
+        steps: ['MERGE(main)', 'CREATE_TAG(vX.Y.Z)', 'DELETE_LOCAL_BRANCH'],
+      },
+      {
+        type: 'hotfix',
+        base: 'main',
+        steps: ['MERGE(main)', 'CREATE_TAG(vX.Y.Z)', 'DELETE_LOCAL_BRANCH'],
+      },
+    ],
+  },
+];
+---
+
+<div class="strategy-box">
+  <div class="strategy-tabs" role="tablist" aria-label="Branching strategies">
+    {
+      strategies.map((s, idx) => (
+        <button
+          type="button"
+          role="tab"
+          class:list={['strategy-tab', { active: idx === 0 }]}
+          aria-selected={idx === 0 ? 'true' : 'false'}
+          data-strat-btn={s.id}
+        >
+          <span>{s.name}</span>
+          <code>{s.key}</code>
+        </button>
+      ))
+    }
+  </div>
+
+  {
+    strategies.map((s, idx) => (
+      <div
+        class:list={['strategy-panel', { active: idx === 0 }]}
+        data-strat-panel={s.id}
+      >
+        <p class="strategy-desc">{s.summary}</p>
+        <div class="strategy-columns">
+          <div class="flows-col">
+            <div class="col-title">Declarative StepRunner Plan (on finish)</div>
+            <div class="flows-list">
+              {s.flows.map((flow) => (
+                <div class="flow-row">
+                  <div class="flow-meta">
+                    <code class="flow-type">{flow.type}</code>
+                    <span class="flow-base">from {flow.base}</span>
+                  </div>
+                  <div class="flow-steps">
+                    {flow.steps.map((step, sIdx) => (
+                      <>
+                        {sIdx > 0 && <span class="step-arrow">→</span>}
+                        <code
+                          class:list={[
+                            'step-chip',
+                            { 'step-err': flow.unsupported },
+                          ]}
+                        >
+                          {step}
+                        </code>
+                      </>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div class="config-col">
+            <div class="col-title">.gfc.json (Zod v4 Discriminated Union)</div>
+            <pre class="config-pre"><code>{s.config}</code></pre>
+          </div>
+        </div>
+      </div>
+    ))
+  }
+</div>
+
+<script>
+  const box = document.querySelector('.strategy-box');
+  if (box) {
+    const buttons = box.querySelectorAll<HTMLButtonElement>('[data-strat-btn]');
+    const panels = box.querySelectorAll<HTMLElement>('[data-strat-panel]');
+    for (const btn of buttons) {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.stratBtn;
+        for (const b of buttons) {
+          const active = b.dataset.stratBtn === id;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        }
+        for (const panel of panels) {
+          panel.classList.toggle('active', panel.dataset.stratPanel === id);
+        }
+      });
+    }
+  }
+</script>
+
+<style>
+  .strategy-box {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 1rem;
+    padding: 1.35rem;
+  }
+
+  .strategy-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .strategy-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.55rem 0.95rem;
+    border-radius: 0.6rem;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-terminal);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .strategy-tab code {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+
+  .strategy-tab.active {
+    border-color: rgba(16, 185, 129, 0.4);
+    background: var(--accent-emerald-dim);
+    color: var(--text-primary);
+  }
+
+  .strategy-tab.active code {
+    color: var(--accent-emerald-bright);
+  }
+
+  .strategy-panel {
+    display: none;
+  }
+
+  .strategy-panel.active {
+    display: block;
+  }
+
+  .strategy-desc {
+    margin: 0 0 1.25rem;
+    color: var(--text-secondary);
+    font-size: 0.96rem;
+  }
+
+  .strategy-columns {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 1.15rem;
+  }
+
+  .col-title {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin-bottom: 0.65rem;
+  }
+
+  .flows-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  .flow-row {
+    padding: 0.85rem 1rem;
+    border-radius: 0.7rem;
+    background: var(--bg-terminal);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .flow-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.55rem;
+  }
+
+  .flow-type {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--accent-emerald-bright);
+  }
+
+  .flow-base {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+  }
+
+  .flow-steps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .step-chip {
+    font-size: 0.74rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.35rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+  }
+
+  .step-chip.step-err {
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.35);
+    background: rgba(239, 68, 68, 0.1);
+  }
+
+  .step-arrow {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+  }
+
+  .config-pre {
+    margin: 0;
+    padding: 1rem;
+    border-radius: 0.7rem;
+    background: var(--bg-terminal);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.79rem;
+    line-height: 1.55;
+    color: #a7f3d0;
+    overflow-x: auto;
+  }
+
+  @media (max-width: 860px) {
+    .strategy-columns {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

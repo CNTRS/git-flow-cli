@@ -1,0 +1,254 @@
+---
+import DualModeShowcase from '../components/DualModeShowcase.astro';
+import InstallCommand from '../components/InstallCommand.astro';
+import StrategyMatrix from '../components/StrategyMatrix.astro';
+import '../styles/landing.css';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>gfc — Git Branch Strategy CLI for Humans & AI Agents</title>
+    <meta
+      name="description"
+      content="Local-first CLI tool for Git branch strategy management (Trunk-Based, Gitflow, Oneflow) with an interactive TUI for humans and a deterministic JSON API for AI agents."
+    />
+    <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
+    <link rel="alternate" type="text/plain" title="LLM Index" href={`${base}/llms.txt`} />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href={`${base}/`} class="brand">
+          <img src={`${base}/favicon.svg`} alt="" width="28" height="28" />
+          <span>gfc</span>
+          <span class="brand-version">v0.1.0</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary">
+          <a href={`${base}/docs/getting-started/`}>Docs</a>
+          <a href={`${base}/docs/strategies/overview/`} class="nav-hide-mobile">Strategies</a>
+          <a href={`${base}/docs/ai-agents/overview/`} class="nav-hide-mobile">AI Agents</a>
+          <a href={`${base}/docs/reference/commands/`} class="nav-hide-mobile">Reference</a>
+          <a
+            href="https://github.com/CNTRS/git-flow-cli"
+            class="nav-gh"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span>Local-First · Trunk · Gitflow · Oneflow</span>
+          </div>
+
+          <h1>
+            Semantic Git branching for
+            <span class="hero-gradient">Humans and AI Agents</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            <code>gfc</code> replaces fragile multi-step Git sequences with a deterministic
+            branch strategy engine: an interactive TUI in your terminal, and a strict
+            <code>--json</code> state machine with atomic conflict recovery for AI coding agents.
+          </p>
+
+          <InstallCommand />
+
+          <div class="hero-actions">
+            <a href={`${base}/docs/getting-started/`} class="btn btn-primary">
+              Get Started →
+            </a>
+            <a href={`${base}/docs/ai-agents/overview/`} class="btn btn-secondary">
+              AI Agent Contract
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="dual-ux">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-kicker">Dual UX Architecture</div>
+            <h2>One Engine. Two First-Class Interfaces.</h2>
+            <p>
+              In an interactive TTY, <code>gfc</code> guides developers with
+              <code>@clack/prompts</code>. Pass <code>--json</code> (or run in CI / agent
+              subprocesses) and <code>stdout</code> emits strictly valid JSON with deterministic
+              exit codes (<code>0</code>, <code>1</code>, <code>2</code>).
+            </p>
+          </div>
+
+          <DualModeShowcase />
+        </div>
+      </section>
+
+      <section class="section" id="pillars">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-kicker">Safety Guarantees</div>
+            <h2>Engineered for Predictable Version Control</h2>
+            <p>
+              AI agents should never hang on interactive prompts, push unreviewed commits, or leave
+              half-merged branches behind when conflicts happen.
+            </p>
+          </div>
+
+          <div class="pillars-grid">
+            <article class="card">
+              <span class="card-badge">Local-First</span>
+              <h3>Zero Surprise Network I/O</h3>
+              <p>
+                <code>gfc</code> never runs implicit <code>fetch</code>, <code>pull</code>, or
+                <code>push</code>. Every branch transition happens locally and deterministically.
+              </p>
+            </article>
+
+            <article class="card">
+              <span class="card-badge">exitCode: 2</span>
+              <h3>Atomic continue / abort</h3>
+              <p>
+                On merge conflicts, state and pre-merge branch SHA snapshots are persisted atomically
+                via <code>git rev-parse --git-path gfc-state</code> (full <code>git worktree</code> support).
+              </p>
+            </article>
+
+            <article class="card">
+              <span class="card-badge">Zod v4</span>
+              <h3>Anti-Drift JSON Schemas</h3>
+              <p>
+                <code>gfc --describe</code> serializes live JSON Schemas directly from the CLI's
+                Zod response models — documentation and runtime contracts cannot diverge.
+              </p>
+            </article>
+
+            <article class="card">
+              <span class="card-badge">Hardened Git</span>
+              <h3>Injection-Safe Subprocesses</h3>
+              <p>
+                Every Git call uses argument arrays without a shell, <code>--</code> path/ref
+                separators, and upfront <code>git check-ref-format --branch</code> validation.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="strategies">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-kicker">Declarative Step Runner</div>
+            <h2>Three Strategies, One Composable Pipeline</h2>
+            <p>
+              Strategies validate your repository state and emit an ordered plan of atomic steps.
+              Switching team workflows only changes <code>.gfc.json</code> — never your muscle memory
+              or agent prompts.
+            </p>
+          </div>
+
+          <StrategyMatrix />
+        </div>
+      </section>
+
+      <section class="section" id="agents">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-kicker">Agentic Discovery</div>
+            <h2>Progressive Disclosure for AI Coding Agents</h2>
+            <p>
+              Minimize token overhead with three complementary discovery layers backed by a single
+              command registry.
+            </p>
+          </div>
+
+          <div class="agent-grid">
+            <div class="agent-card">
+              <div>
+                <span class="agent-layer-num">Layer 1 · Dynamic Schema</span>
+                <h3>Live <code>--describe</code> Introspection</h3>
+                <p>
+                  Single command returning all 10 commands, global flags, 14 closed
+                  <code>errorCode</code> values, and full JSON Schemas per exit code.
+                </p>
+              </div>
+              <div>
+                <code class="cmd">$ gfc --describe</code>
+                <a href={`${base}/schema.json`} class="agent-link">
+                  Inspect live schema.json →
+                </a>
+              </div>
+            </div>
+
+            <div class="agent-card">
+              <div>
+                <span class="agent-layer-num">Layer 2 · Zero-Frontmatter Markdown</span>
+                <h3>Compact <code>AI.md</code> Reference</h3>
+                <p>
+                  An ~80-line plain Markdown cheat sheet covering the 8-step agent protocol, command
+                  matrix, and conflict payload structure.
+                </p>
+              </div>
+              <div>
+                <code class="cmd">GET /git-flow-cli/AI.md</code>
+                <a href={`${base}/AI.md`} class="agent-link">
+                  View raw AI.md →
+                </a>
+              </div>
+            </div>
+
+            <div class="agent-card">
+              <div>
+                <span class="agent-layer-num">Layer 3 · Open Standard</span>
+                <h3>Packaged Agent Skill</h3>
+                <p>
+                  Follows the Agent Skills specification (<code>skills/gfc/SKILL.md</code>) so
+                  compatible coding harnesses load ~100 tokens until branching is needed.
+                </p>
+              </div>
+              <div>
+                <code class="cmd">skills/gfc/SKILL.md</code>
+                <a href={`${base}/docs/ai-agents/overview/`} class="agent-link">
+                  Read integration guide →
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <strong>gfc</strong> (<code>git-flow-cli</code>) · MIT License
+        </div>
+        <div class="footer-links">
+          <a href={`${base}/docs/getting-started/`}>Documentation</a>
+          <a href={`${base}/install.sh`}>install.sh</a>
+          <a href={`${base}/AI.md`}>AI.md</a>
+          <a href={`${base}/schema.json`}>schema.json</a>
+          <a href={`${base}/llms.txt`}>llms.txt</a>
+          <a
+            href="https://github.com/CNTRS/git-flow-cli"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

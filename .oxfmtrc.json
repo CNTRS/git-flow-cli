@@ -11,6 +11,7 @@
     "coverage/**",
     "node_modules/**",
     "pnpm-lock.yaml",
-    "bun.lock"
+    "bun.lock",
+    "website/**"
   ]
 }

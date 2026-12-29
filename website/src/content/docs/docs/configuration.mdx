@@ -1,0 +1,89 @@
+---
+title: Configuration (.gfc.json)
+description: Schema reference for .gfc.json validated via a Zod v4 discriminated union.
+---
+
+`gfc` stores repository branching rules in `.gfc.json` at the root of your Git working tree (resolved dynamically via `git rev-parse --show-toplevel`, so running `gfc` from nested subdirectories works seamlessly).
+
+Commit `.gfc.json` to version control so every teammate and AI coding agent follows the exact same branching contract.
+
+## Creating or Updating `.gfc.json`
+
+Use `gfc init` interactively or pass explicit flags:
+
+```bash
+# Interactive TUI wizard
+gfc init
+
+# Non-interactive JSON mode
+gfc init --strategy oneflow --main main --json
+gfc init --strategy gitflow --main main --develop develop --keep-branches --json
+```
+
+## Discriminated Union Schema
+
+`.gfc.json` is validated at runtime with **Zod v4** using a discriminated union keyed on `strategy`. Fields that do not apply to a given strategy (such as `developBranch` or `prefixes.release` on `trunk`) are rejected rather than silently ignored, preventing invalid configurations (`INVALID_CONFIG`).
+
+| Field | `trunk` | `gitflow` | `oneflow` | Default & Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `version` | Required | Required | Required | Schema version (`1`). |
+| `strategy` | `"trunk"` | `"gitflow"` | `"oneflow"` | Active branching strategy discriminator. |
+| `mainBranch` | Required | Required | Required | Production / primary branch (default `"main"`). |
+| `developBranch` | Disallowed | Required | Disallowed | Integration branch for Gitflow (default `"develop"`). |
+| `prefixes.feature` | Optional | Optional | Optional | Prefix for feature branches (default `"feature/"`). |
+| `prefixes.hotfix` | Optional | Optional | Optional | Prefix for hotfix branches (default `"hotfix/"`). |
+| `prefixes.release` | Disallowed | Optional | Optional | Prefix for release branches (default `"release/"`). |
+| `versionTagPrefix` | Disallowed | Optional | Optional | Tag prefix for `release` and `hotfix` finishes (default `"v"`). |
+| `deleteBranchOnFinish` | Optional | Optional | Optional | Delete local work branch after `finish` (default `true`; override per run with `--keep`). |
+
+## Examples by Strategy
+
+### Trunk-Based (`trunk`)
+
+```json
+{
+  "version": 1,
+  "strategy": "trunk",
+  "mainBranch": "main",
+  "prefixes": {
+    "feature": "feature/",
+    "hotfix": "hotfix/"
+  },
+  "deleteBranchOnFinish": true
+}
+```
+
+### Gitflow (`gitflow`)
+
+```json
+{
+  "version": 1,
+  "strategy": "gitflow",
+  "mainBranch": "main",
+  "developBranch": "develop",
+  "prefixes": {
+    "feature": "feature/",
+    "hotfix": "hotfix/",
+    "release": "release/"
+  },
+  "versionTagPrefix": "v",
+  "deleteBranchOnFinish": true
+}
+```
+
+### Oneflow (`oneflow`)
+
+```json
+{
+  "version": 1,
+  "strategy": "oneflow",
+  "mainBranch": "main",
+  "prefixes": {
+    "feature": "feature/",
+    "hotfix": "hotfix/",
+    "release": "release/"
+  },
+  "versionTagPrefix": "v",
+  "deleteBranchOnFinish": true
+}
+```

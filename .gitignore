@@ -7,3 +7,9 @@ coverage/
 *.log
 *.tgz
 .DS_Store
+website/node_modules/
+website/dist/
+website/.astro/
+website/public/AI.md
+website/public/llms.txt
+website/public/schema.json
