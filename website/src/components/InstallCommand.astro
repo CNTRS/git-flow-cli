@@ -21,6 +21,11 @@ const {
       <span class="copy-label">Copy</span>
     </button>
   </div>
+  <p class="install-meta">
+    <span class="meta-supported">Available for Linux</span>
+    <span class="meta-sep" aria-hidden="true">·</span>
+    <span>macOS &amp; Windows coming soon</span>
+  </p>
 </div>
 
 <script>
@@ -106,5 +111,25 @@ const {
     border-color: var(--accent-emerald);
     background: var(--accent-emerald-dim);
     color: var(--accent-emerald-bright);
+  }
+
+  .install-meta {
+    margin: 0.65rem 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--text-muted);
+  }
+
+  .meta-supported {
+    color: var(--accent-emerald-bright);
+  }
+
+  .meta-sep {
+    color: var(--border-strong);
   }
 </style>

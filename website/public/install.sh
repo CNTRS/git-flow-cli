@@ -28,12 +28,14 @@ detect_os() {
   os_raw="$(uname -s)"
   case "$os_raw" in
     Linux) echo "linux" ;;
-    Darwin) echo "darwin" ;;
-    MINGW*|MSYS*|CYGWIN*)
-      err "Windows shells should download gfc-win32-x64.exe directly from https://github.com/${REPO}/releases"
+    # macOS and Windows native binaries will be enabled in upcoming releases:
+    # Darwin) echo "darwin" ;;
+    # MINGW*|MSYS*|CYGWIN*) echo "win32" ;;
+    Darwin|MINGW*|MSYS*|CYGWIN*)
+      err "Prebuilt binaries are currently only available for Linux. macOS and Windows support is coming soon."
       ;;
     *)
-      err "Unsupported operating system: ${os_raw}"
+      err "Unsupported operating system: ${os_raw} (currently Linux only; macOS and Windows coming soon)."
       ;;
   esac
 }

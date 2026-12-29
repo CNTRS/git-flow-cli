@@ -10,18 +10,23 @@ description: Install gfc via curl and run your first human or AI agent branching
 
 ## Requirements
 
+- **Operating System:** **Linux** (`x64` or `arm64`) — *macOS and Windows prebuilt binaries coming soon*
 - **Git** (`2.23+` recommended)
-- `curl` and `sha256sum` (or `shasum` on macOS) for binary installation
+- `curl` and `sha256sum` for binary installation
 
 ## Installation
 
-Install the standalone `gfc` binary using the official shell installer:
+Install the standalone `gfc` binary on Linux using the official shell installer:
 
 ```bash
 curl -fsSL https://cntrs.github.io/git-flow-cli/install.sh | sh
 ```
 
-By default, the installer detects your operating system and CPU architecture, verifies the SHA-256 checksum, and places `gfc` in `~/.local/bin/gfc`.
+:::note[Platform Availability]
+Prebuilt standalone binaries are currently available for **Linux** only. Support for **macOS** and **Windows** is coming soon.
+:::
+
+By default, the installer verifies your Linux architecture, checks the SHA-256 checksum, and places `gfc` in `~/.local/bin/gfc`.
 
 ### Installer Options
 
