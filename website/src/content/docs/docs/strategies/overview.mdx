@@ -1,0 +1,35 @@
+---
+title: Overview & Step Runner
+description: How gfc compiles branching strategies into deterministic, resumable step pipelines.
+---
+
+`gfc` decouples **branching policy** from **Git execution** by combining the **Strategy Pattern** with a declarative **Step Runner** (`FlowStep[]`).
+
+Strategies never invoke Git subprocesses directly. Instead, they validate repository context and emit an ordered array of atomic steps:
+
+- `MERGE` — Checks out the target branch and merges the work branch using `git merge --no-ff`.
+- `CREATE_TAG` — Creates a local version tag (`<versionTagPrefix><version>`) pointing to the newly merged commit.
+- `DELETE_LOCAL_BRANCH` — Deletes the local work branch once all upstream merges and tags succeed (omitted when `deleteBranchOnFinish: false` or `--keep` is passed).
+
+## Strategy Comparison Matrix
+
+All operations are **local-first** (no automatic `fetch`, `pull`, or `push`) and require a clean tracked working tree (`DIRTY_WORKING_TREE` otherwise).
+
+| Strategy | Work Type | Base Branch (`start`) | Finish Step Pipeline | Creates Tag |
+| :--- | :--- | :--- | :--- | :--- |
+| **[Trunk-Based](/git-flow-cli/docs/strategies/trunk/)** | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
+| **[Trunk-Based](/git-flow-cli/docs/strategies/trunk/)** | `hotfix` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
+| **[Trunk-Based](/git-flow-cli/docs/strategies/trunk/)** | `release` | Unsupported | Fails with `UNSUPPORTED_WORK_TYPE` | — |
+| **[Gitflow](/git-flow-cli/docs/strategies/gitflow/)** | `feature` | `develop` | `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | No |
+| **[Gitflow](/git-flow-cli/docs/strategies/gitflow/)** | `release` | `develop` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| **[Gitflow](/git-flow-cli/docs/strategies/gitflow/)** | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| **[Oneflow](/git-flow-cli/docs/strategies/oneflow/)** | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
+| **[Oneflow](/git-flow-cli/docs/strategies/oneflow/)** | `release` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| **[Oneflow](/git-flow-cli/docs/strategies/oneflow/)** | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+
+## Strict Branch Type Verification
+
+`finish` commands act **exclusively on the currently checked-out branch**:
+
+- Running `gfc feature finish` while on `release/1.2.0` fails immediately with `exitCode: 1` and `errorCode: "BRANCH_TYPE_MISMATCH"`, along with `recommendedAction: "gfc release finish --json"`.
+- Before executing step 1, `gfc` records the current commit SHAs of every target branch in `snapshots`, enabling complete multi-branch rollback via `gfc abort` if a later step encounters conflicts.

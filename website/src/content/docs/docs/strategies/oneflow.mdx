@@ -1,0 +1,52 @@
+---
+title: Oneflow Strategy
+description: Single long-lived main branch with version-tagged release and hotfix lifecycles.
+---
+
+The `oneflow` strategy (designed by Adam Ruka) combines the single-branch simplicity of Trunk-Based Development with the explicit versioned `release/*` and `hotfix/*` tagging workflows of Gitflow — without maintaining a separate `develop` branch.
+
+:::note[Dogfooded by `gfc`]
+`git-flow-cli` itself uses `oneflow` in its own [`.gfc.json`](https://github.com/CNTRS/git-flow-cli/blob/main/.gfc.json).
+:::
+
+## When to Use `oneflow`
+
+- Libraries, CLIs, and applications that want clean `vX.Y.Z` Git tags and dedicated `release/*` / `hotfix/*` branches without the dual-branch overhead of `develop`.
+
+## Initialization
+
+```bash
+gfc init --strategy oneflow --main main --json
+```
+
+## Supported Workflows
+
+### 1. Feature (`main` → `main`)
+
+```bash
+gfc feature start astro-website --json
+# commit changes...
+gfc feature finish --json
+```
+
+**Step pipeline:** `MERGE(main)` → `DELETE_LOCAL_BRANCH(feature/astro-website)`
+
+### 2. Release (`main` → `main` + Tag)
+
+```bash
+gfc release start 0.2.0 --json
+# prepare changelog / version bump...
+gfc release finish --json
+```
+
+**Step pipeline:** `MERGE(main)` → `CREATE_TAG(v0.2.0)` → `DELETE_LOCAL_BRANCH(release/0.2.0)`
+
+### 3. Hotfix (`main` → `main` + Tag)
+
+```bash
+gfc hotfix start 0.2.1 --json
+# commit fix...
+gfc hotfix finish --json
+```
+
+**Step pipeline:** `MERGE(main)` → `CREATE_TAG(v0.2.1)` → `DELETE_LOCAL_BRANCH(hotfix/0.2.1)`

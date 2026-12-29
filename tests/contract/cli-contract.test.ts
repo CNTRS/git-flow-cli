@@ -117,6 +117,41 @@ describe('CLI agentic contract & anti-drift', () => {
     }
   });
 
+  it('keeps website reference docs aligned with --describe and isolated from npm package', async () => {
+    const describeResult = await runGfc(repoRoot, ['--describe']);
+    const commandNames: string[] = describeResult.json.commands.map(
+      (cmd: { name: string }) => cmd.name,
+    );
+
+    const [webCommandsDoc, webErrorsDoc, installScript] = await Promise.all([
+      readFile(
+        path.join(
+          repoRoot,
+          'website/src/content/docs/docs/reference/commands.mdx',
+        ),
+        'utf8',
+      ),
+      readFile(
+        path.join(
+          repoRoot,
+          'website/src/content/docs/docs/reference/error-codes.mdx',
+        ),
+        'utf8',
+      ),
+      readFile(path.join(repoRoot, 'website/public/install.sh'), 'utf8'),
+    ]);
+
+    for (const name of commandNames) {
+      expect(webCommandsDoc).toContain(`gfc ${name}`);
+    }
+    for (const code of ERROR_CODES) {
+      expect(webErrorsDoc).toContain(code);
+    }
+
+    expect(installScript.startsWith('#!/usr/bin/env sh')).toBe(true);
+    expect(pkg.files).not.toContain('website');
+  });
+
   it('validates all live agentic responses against the Zod schemas', async () => {
     const repo = await createTempRepo();
     tempDirs.push(repo);

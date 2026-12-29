@@ -1,0 +1,25 @@
+---
+title: Error Codes Catalog
+description: Closed catalog of all 14 errorCode values returned on exitCode 1 and how to recover.
+---
+
+Whenever `gfc` fails with `exitCode: 1` (`"status": "ERROR"`), the JSON payload includes a deterministic `errorCode` from the closed catalog below (`src/domain/errors.ts`).
+
+## Closed `errorCode` Catalog
+
+| `errorCode` | Trigger Condition | Recommended Recovery |
+| :--- | :--- | :--- |
+| `NOT_A_GIT_REPO` | Current working directory is not inside a Git repository. | `cd` into a Git working tree or run `git init`. |
+| `NOT_INITIALIZED` | `.gfc.json` does not exist at the repository root. | Run `gfc init --strategy <trunk\|gitflow\|oneflow> --json`. |
+| `INVALID_CONFIG` | `.gfc.json` is malformed JSON or violates the Zod schema for the configured strategy. | Inspect `.gfc.json` or re-run `gfc init` to regenerate a valid file. |
+| `DIRTY_WORKING_TREE` | Tracked uncommitted changes exist before running `start` or `finish`. | Commit (`git add` + `git commit`) or stash changes before retrying. |
+| `FLOW_IN_PROGRESS` | A pending `gfc-state` file already exists when attempting `start` or `finish`. | Complete the active flow with `gfc continue` or roll it back with `gfc abort`. |
+| `NO_FLOW_IN_PROGRESS` | `gfc continue` or `gfc abort` was invoked with no active `gfc-state`. | Run `gfc status --json` to inspect current repository state. |
+| `STALE_FLOW_STATE` | `gfc-state` exists on disk, but the underlying Git merge state was manually aborted or altered. | Run `gfc abort --json` to clean up the orphaned state and restore snapshots. |
+| `BRANCH_ALREADY_EXISTS` | The work branch requested by `start` already exists locally. | Choose a different branch name or check out the existing branch. |
+| `BRANCH_NOT_FOUND` | A configured base or target branch (e.g. `main` or `develop`) does not exist locally. | Create/fetch the missing base branch or update `.gfc.json` via `gfc init`. |
+| `BRANCH_TYPE_MISMATCH` | Current checked-out branch prefix does not match the `finish` subcommand (e.g., running `gfc release finish` while on `feature/login`). | Run the matching `finish` command returned in `recommendedAction`. |
+| `UNSUPPORTED_WORK_TYPE` | Active strategy does not support the requested work type (specifically `release` on `trunk`). | Use `feature` / `hotfix` on `trunk`, or switch to `oneflow` / `gitflow` if release branches are needed. |
+| `INVALID_BRANCH_NAME` | Branch name failed `git check-ref-format --branch` validation (or started with `-`). | Provide a valid Git branch suffix without illegal characters. |
+| `MISSING_REQUIRED_ARGUMENT` | Required argument or flag (such as `--strategy` on `init` or `<name>` on `start`) was omitted in non-interactive mode. | Supply the required argument/flag explicitly. |
+| `GIT_COMMAND_FAILED` | An underlying Git command failed unexpectedly (e.g. duplicate tag name or locked `.git/index.lock`). | Read `message` for the exact Git error output and resolve the repository issue. |

@@ -1,0 +1,87 @@
+---
+title: Getting Started
+description: Install gfc via curl and run your first human or AI agent branching workflow.
+---
+
+`gfc` (`git-flow-cli`) is a local-first CLI tool that abstracts Git branching strategies (**Trunk-Based**, **Gitflow**, and **Oneflow**) into deterministic semantic commands.
+
+- **For Humans:** Run `gfc` in any interactive terminal (TTY) to get guided prompts powered by `@clack/prompts` and concise status summaries.
+- **For AI Agents & CI:** Pass `--json` (or `-y` / `--yes`) for zero-prompt execution, strict JSON output on `stdout`, and atomic conflict recovery via `.git/gfc-state`.
+
+## Requirements
+
+- **Git** (`2.23+` recommended)
+- `curl` and `sha256sum` (or `shasum` on macOS) for binary installation
+
+## Installation
+
+Install the standalone `gfc` binary using the official shell installer:
+
+```bash
+curl -fsSL https://cntrs.github.io/git-flow-cli/install.sh | sh
+```
+
+By default, the installer detects your operating system and CPU architecture, verifies the SHA-256 checksum, and places `gfc` in `~/.local/bin/gfc`.
+
+### Installer Options
+
+You can customize the target directory or pin a specific release version with environment variables:
+
+```bash
+# Custom installation directory
+curl -fsSL https://cntrs.github.io/git-flow-cli/install.sh | GFC_INSTALL_DIR=/usr/local/bin sh
+
+# Pin a specific version
+curl -fsSL https://cntrs.github.io/git-flow-cli/install.sh | GFC_VERSION=0.1.0 sh
+```
+
+Verify the installation:
+
+```bash
+gfc --version
+```
+
+## Quick Start: Human Mode (Interactive TUI)
+
+Inside any Git repository, initialize a strategy and run a feature lifecycle:
+
+```bash
+# 1. Select your strategy interactively (trunk, gitflow, or oneflow)
+gfc init
+
+# 2. Check repository state and next recommended action
+gfc status
+
+# 3. Create and switch to feature/auth-jwt from the configured base branch
+gfc feature start auth-jwt
+
+# 4. Make edits, stage, and commit your changes with Git
+git add .
+git commit -m "feat: add JWT authentication"
+
+# 5. Merge into the target branch and clean up feature/auth-jwt
+gfc feature finish
+```
+
+## Quick Start: AI Agent Mode (`--json`)
+
+AI agents should always pass `--json` to disable prompts and receive structured payloads on `stdout`:
+
+```bash
+# 1. Introspect the live CLI JSON Schema specification
+gfc --describe
+
+# 2. Check repository status
+gfc status --json
+
+# 3. Initialize strategy non-interactively (if initialized is false)
+gfc init --strategy trunk --json
+
+# 4. Start a feature branch
+gfc feature start auth-jwt --json
+
+# 5. Edit, stage, and commit tracked changes, then finish
+gfc feature finish --json
+```
+
+When `gfc feature finish --json` exits with code `0`, the branch has been merged and cleaned up. If a merge conflict occurs, `gfc` exits with code `2` (`CONFLICT`) and persists atomic recovery state — see [Conflict Recovery (`continue` / `abort`)](/git-flow-cli/docs/conflict-recovery/) for details.

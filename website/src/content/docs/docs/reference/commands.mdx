@@ -1,0 +1,68 @@
+---
+title: CLI Commands & Flags
+description: Complete command, argument, flag, and exit code reference for gfc.
+---
+
+This reference mirrors `src/ui/command-registry.ts` and is verified in CI against `gfc --describe` to prevent documentation drift.
+
+## Global Flags
+
+| Flag | Alias | Type | Description |
+| :--- | :--- | :--- | :--- |
+| `--json` | — | `boolean` | Output responses as strictly valid JSON on `stdout` (implies non-interactive mode). |
+| `--yes` | `-y` | `boolean` | Skip confirmation prompts and accept defaults where available. |
+| `--describe` | — | `boolean` | Print the complete CLI API specification with Zod JSON Schemas as JSON and exit `0`. |
+| `--version` | `-V` | `boolean` | Print the current `gfc` version and exit `0`. |
+
+## Command Summary
+
+| Command | Arguments | Command Flags | Exit Codes |
+| :--- | :--- | :--- | :--- |
+| `gfc init` | — | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches` | `0`, `1` |
+| `gfc status` | — | — | `0`, `1` |
+| `gfc continue` | — | — | `0`, `1`, `2` |
+| `gfc abort` | — | — | `0`, `1` |
+| `gfc feature start` | `<name>` | — | `0`, `1` |
+| `gfc feature finish` | — | `--keep` | `0`, `1`, `2` |
+| `gfc hotfix start` | `<version>` | — | `0`, `1` |
+| `gfc hotfix finish` | — | `--keep` | `0`, `1`, `2` |
+| `gfc release start` | `<version>` | — | `0`, `1` |
+| `gfc release finish` | — | `--keep` | `0`, `1`, `2` |
+
+## Command Details
+
+### `gfc init`
+
+Initialize or update `.gfc.json` at the repository root.
+
+- `--strategy <trunk|gitflow|oneflow>` — Branching strategy to configure (**required** in non-interactive mode).
+- `--main <branch>` — Primary / production branch name (default: `main`).
+- `--develop <branch>` — Integration branch name for `gitflow` (default: `develop`).
+- `--keep-branches` — Set `"deleteBranchOnFinish": false` in `.gfc.json`.
+
+### `gfc status`
+
+Inspect whether `.gfc.json` is initialized, the active `strategy`, `currentBranch`, detected `workType` (`feature`, `hotfix`, `release`, or `null`), working tree cleanliness (`isDirty`), any active `pendingFlow` or orphaned `staleFlow`, and the `recommendedAction`.
+
+### `gfc continue`
+
+Resume an interrupted multi-step flow after resolving merge conflicts and staging files with `git add`. Returns `0` when all remaining steps finish, `2` if conflicts remain or a subsequent merge step conflicts, or `1` on error (`NO_FLOW_IN_PROGRESS`, `STALE_FLOW_STATE`).
+
+### `gfc abort`
+
+Cancel an active or stale flow, aborting any in-progress Git merge, resetting modified branches to their pre-flow snapshot SHAs, deleting any created version tag, checking out `originalBranch`, and deleting `gfc-state`.
+
+### `gfc feature start <name>` / `gfc feature finish [--keep]`
+
+- `feature start <name>` creates and switches to `<prefixes.feature><name>` from `main` (`trunk`, `oneflow`) or `develop` (`gitflow`). Never exits with `2`.
+- `feature finish [--keep]` merges the current feature branch into its target branch (`--no-ff`) and deletes the local branch unless `--keep` or `"deleteBranchOnFinish": false` is set.
+
+### `gfc hotfix start <version>` / `gfc hotfix finish [--keep]`
+
+- `hotfix start <version>` creates `<prefixes.hotfix><version>` from `main` across all three strategies.
+- `hotfix finish [--keep]` merges into `main` (and tags + back-merges into `develop` in `gitflow`, or tags `main` in `oneflow`).
+
+### `gfc release start <version>` / `gfc release finish [--keep]`
+
+- Supported in `gitflow` (branches from `develop`, merges into `main` + tag + back-merges into `develop`) and `oneflow` (branches from `main`, merges into `main` + tag).
+- Disallowed in `trunk` (returns `exitCode: 1` with `UNSUPPORTED_WORK_TYPE`).

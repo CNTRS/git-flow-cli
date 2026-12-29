@@ -1,0 +1,43 @@
+---
+title: Agent Discovery & Protocol
+description: How AI coding agents discover and operate gfc with minimal token overhead and zero drift.
+---
+
+`gfc` is built from the ground up for **agentic software engineering**. Instead of forcing LLMs to guess raw Git branch policies or scraping unstructured help text, `gfc` exposes three complementary discovery mechanisms generated and contract-tested against a single source of truth (`src/ui/command-registry.ts` + Zod v4).
+
+## Three-Layer Progressive Disclosure
+
+| Layer | Mechanism | When to Use | Token Cost |
+| :--- | :--- | :--- | :--- |
+| **1. Dynamic Introspection** | `gfc --describe` ([`schema.json`](/git-flow-cli/schema.json)) | Live runtime schema inspection before executing unfamiliar commands | 1 tool call |
+| **2. Flat Quick Reference** | [`/AI.md`](/git-flow-cli/AI.md) & [`/llms.txt`](/git-flow-cli/llms.txt) | Drop-in system/repo context for any LLM agent harness | ~80 lines |
+| **3. Packaged Agent Skill** | `skills/gfc/SKILL.md` | Native progressive disclosure in harnesses supporting [Agent Skills](https://agentskills.io/specification) | ~100 tokens idle |
+
+## Standard 8-Step Agent Protocol
+
+AI agents interacting with a repository managed by `gfc` should follow this deterministic loop:
+
+1. **Discover live API:** `gfc --describe`
+2. **Inspect repository state:** `gfc status --json`
+3. **Initialize if needed:** If `initialized: false`, run `gfc init --strategy <trunk|gitflow|oneflow> --json` (and commit `.gfc.json`).
+4. **Start work branch:** `gfc feature start <name> --json` (or `hotfix start` / `release start`).
+5. **Implement & commit:** Edit files, run tests, and commit tracked changes (`start` and `finish` require a clean working tree).
+6. **Finish work branch:** `gfc feature finish --json`
+7. **Handle conflicts (`exitCode === 2`):**
+   - Read `conflictedFiles` from the JSON response.
+   - Edit files to resolve conflict markers and stage them with `git add <files>`.
+   - Run `gfc continue --json` (repeat if a subsequent merge step, such as Gitflow's back-merge into `develop`, also conflicts).
+8. **Abort on unrecoverable state:** Run `gfc abort --json` to restore every branch and tag to its pre-flow snapshot SHA.
+
+## Hosted Machine-Readable Endpoints
+
+This documentation site publishes synced, machine-readable artifacts directly from the current CLI build:
+
+- **Agent Quick Reference:** [`https://cntrs.github.io/git-flow-cli/AI.md`](/git-flow-cli/AI.md)
+- **Live `--describe` JSON Schema:** [`https://cntrs.github.io/git-flow-cli/schema.json`](/git-flow-cli/schema.json)
+- **LLM Directory Index:** [`https://cntrs.github.io/git-flow-cli/llms.txt`](/git-flow-cli/llms.txt)
+
+## Open Standards Alignment
+
+- **[Agent Skills Specification](https://agentskills.io/specification):** `skills/gfc/SKILL.md` and `skills/gfc/references/COMMANDS.md` ship inside the repository ready to link into agent skill directories.
+- **[CLI Agent Spec](https://cli-agent-spec.github.io/):** Follows structured JSON stdout separation, semantic exit codes (`0` / `1` / `2`), and actionable `recommendedAction` recovery hints.

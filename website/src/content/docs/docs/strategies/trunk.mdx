@@ -1,0 +1,47 @@
+---
+title: Trunk-Based Strategy
+description: Short-lived feature and hotfix branches integrating directly into main.
+---
+
+The `trunk` strategy implements **Trunk-Based Development**: a single long-lived branch (`main` by default) where all changes integrate continuously through short-lived `feature/*` and `hotfix/*` branches.
+
+## When to Use `trunk`
+
+- Continuous deployment services or packages releasing straight from `main`.
+- Small, high-velocity teams and AI-assisted repositories where maintaining separate `develop` or `release/*` branches adds unnecessary ceremony.
+
+## Initialization
+
+```bash
+gfc init --strategy trunk --json
+```
+
+## Supported Workflows
+
+### Feature Branches
+
+```bash
+# Creates feature/search-index from main
+gfc feature start search-index --json
+
+# Merges feature/search-index into main (--no-ff) and deletes feature/search-index
+gfc feature finish --json
+```
+
+**Step pipeline:** `MERGE(main)` → `DELETE_LOCAL_BRANCH(feature/search-index)`
+
+### Hotfix Branches
+
+```bash
+# Creates hotfix/auth-null-check from main
+gfc hotfix start auth-null-check --json
+
+# Merges hotfix/auth-null-check into main (--no-ff) and deletes hotfix/auth-null-check
+gfc hotfix finish --json
+```
+
+**Step pipeline:** `MERGE(main)` → `DELETE_LOCAL_BRANCH(hotfix/auth-null-check)`
+
+:::note[No Release Branches in Trunk-Based]
+Calling `gfc release start` or `gfc release finish` when `.gfc.json` is configured with `"strategy": "trunk"` returns `exitCode: 1` with `errorCode: "UNSUPPORTED_WORK_TYPE"`. If you want a single `main` branch **with** version-tagged release branches, use [Oneflow](/git-flow-cli/docs/strategies/oneflow/).
+:::

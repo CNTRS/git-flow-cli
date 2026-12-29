@@ -1,0 +1,426 @@
+---
+const scenarios = [
+  {
+    id: 'init',
+    label: '1. Initialize Strategy',
+    exitBadge: 'exitCode: 0',
+    exitTone: 'success',
+    humanCmd: 'gfc init',
+    humanOutput: `┌  gfc init
+│
+◆  Select a branching strategy
+│  ○ Trunk-Based
+│  ● Gitflow (main + develop with versioned releases and hotfixes)
+│  ○ Oneflow
+│
+◇  Main branch name
+│  main
+│
+◇  Develop branch name
+│  develop
+│
+◇  Delete local branches automatically after finish?
+│  Yes
+│
+└  ✔ Initialized .gfc.json with strategy 'gitflow'.`,
+    agentCmd: 'gfc init --strategy gitflow --json',
+    agentOutput: `{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "INIT",
+  "configPath": ".gfc.json",
+  "strategy": "gitflow",
+  "message": "Initialized .gfc.json with strategy 'gitflow'."
+}`,
+  },
+  {
+    id: 'feature',
+    label: '2. Start & Finish Feature',
+    exitBadge: 'exitCode: 0',
+    exitTone: 'success',
+    humanCmd: 'gfc feature start auth-jwt && ... && gfc feature finish',
+    humanOutput: `$ gfc feature start auth-jwt
+✔ Created and switched to branch 'feature/auth-jwt' from 'develop'.
+
+# edit files, stage, and commit...
+
+$ gfc feature finish
+✔ Merged 'feature/auth-jwt' into 'develop' and deleted local branch.
+  Current branch: develop
+  Deleted branch: feature/auth-jwt`,
+    agentCmd: 'gfc feature finish --json',
+    agentOutput: `{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "FEATURE_FINISH",
+  "currentBranch": "develop",
+  "deletedBranch": "feature/auth-jwt",
+  "message": "Merged 'feature/auth-jwt' into 'develop' and deleted local branch 'feature/auth-jwt'."
+}`,
+  },
+  {
+    id: 'conflict',
+    label: '3. Multi-Step Conflict & Resume',
+    exitBadge: 'exitCode: 2 (CONFLICT)',
+    exitTone: 'conflict',
+    humanCmd: 'gfc hotfix finish',
+    humanOutput: `⚠ Merge conflicts detected while merging into 'develop'.
+  State file: .git/gfc-state
+  Conflicted files:
+    - src/auth.ts
+  Completed steps: MERGE:main → CREATE_TAG:v1.2.1
+  Remaining steps: MERGE:develop → DELETE_LOCAL_BRANCH:hotfix/1.2.1
+  Next: gfc continue
+
+# resolve src/auth.ts && git add src/auth.ts
+$ gfc continue
+✔ Merged 'hotfix/1.2.1' and completed remaining flow steps.`,
+    agentCmd: 'gfc hotfix finish --json',
+    agentOutput: `{
+  "status": "CONFLICT",
+  "exitCode": 2,
+  "action": "HOTFIX_FINISH",
+  "pendingStateFile": ".git/gfc-state",
+  "conflictedFiles": ["src/auth.ts"],
+  "completedSteps": ["MERGE:main", "CREATE_TAG:v1.2.1"],
+  "remainingSteps": [
+    "MERGE:develop",
+    "DELETE_LOCAL_BRANCH:hotfix/1.2.1"
+  ],
+  "message": "Merge conflicts detected while merging into 'develop'. Resolve conflicts, stage files, and run 'gfc continue --json'.",
+  "recommendedAction": "gfc continue --json"
+}`,
+  },
+  {
+    id: 'abort',
+    label: '4. Atomic Snapshot Rollback',
+    exitBadge: 'exitCode: 0',
+    exitTone: 'success',
+    humanCmd: 'gfc abort',
+    humanOutput: `✔ Aborted 'HOTFIX_FINISH' and restored repository to its previous state.
+  Restored branches: main, develop
+  Removed tag: v1.2.1
+  Current branch: hotfix/1.2.1`,
+    agentCmd: 'gfc abort --json',
+    agentOutput: `{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "ABORT",
+  "abortedAction": "HOTFIX_FINISH",
+  "currentBranch": "hotfix/1.2.1",
+  "restoredBranches": ["main", "develop"],
+  "removedTag": "v1.2.1",
+  "message": "Aborted 'HOTFIX_FINISH' and restored repository to its previous state."
+}`,
+  },
+];
+---
+
+<div class="showcase" data-view="split">
+  <div class="showcase-toolbar">
+    <div class="scenario-tabs" role="tablist" aria-label="CLI workflow scenarios">
+      {
+        scenarios.map((scenario, idx) => (
+          <button
+            type="button"
+            role="tab"
+            class:list={['scenario-tab', { active: idx === 0 }]}
+            aria-selected={idx === 0 ? 'true' : 'false'}
+            data-scenario-btn={scenario.id}
+          >
+            {scenario.label}
+          </button>
+        ))
+      }
+    </div>
+
+    <div class="view-toggle" role="group" aria-label="Terminal view mode">
+      <button type="button" class="view-btn active" data-view-btn="split">
+        Split View
+      </button>
+      <button type="button" class="view-btn" data-view-btn="human">
+        Human TUI
+      </button>
+      <button type="button" class="view-btn" data-view-btn="agent">
+        AI Agent (--json)
+      </button>
+    </div>
+  </div>
+
+  {
+    scenarios.map((scenario, idx) => (
+      <div
+        class:list={['scenario-panel', { active: idx === 0 }]}
+        data-scenario-panel={scenario.id}
+      >
+        <div class="terminals-grid">
+          <div class="terminal-pane pane-human">
+            <div class="terminal-header">
+              <div class="terminal-title">
+                <span class="dot dot-emerald" />
+                <span>Human Mode (TTY / @clack/prompts)</span>
+              </div>
+              <code class="terminal-subcmd">$ {scenario.humanCmd}</code>
+            </div>
+            <pre class="terminal-body"><code>{scenario.humanOutput}</code></pre>
+          </div>
+
+          <div class="terminal-pane pane-agent">
+            <div class="terminal-header">
+              <div class="terminal-title">
+                <span class="dot dot-cyan" />
+                <span>AI Agent Mode (stdout JSON)</span>
+              </div>
+              <span class:list={['exit-pill', scenario.exitTone]}>
+                {scenario.exitBadge}
+              </span>
+            </div>
+            <div class="agent-cmd-bar">
+              <code>$ {scenario.agentCmd}</code>
+            </div>
+            <pre class="terminal-body json-body"><code>{scenario.agentOutput}</code></pre>
+          </div>
+        </div>
+      </div>
+    ))
+  }
+</div>
+
+<script>
+  const showcase = document.querySelector<HTMLElement>('.showcase');
+  if (showcase) {
+    const scenarioButtons =
+      showcase.querySelectorAll<HTMLButtonElement>('[data-scenario-btn]');
+    const scenarioPanels =
+      showcase.querySelectorAll<HTMLElement>('[data-scenario-panel]');
+    const viewButtons =
+      showcase.querySelectorAll<HTMLButtonElement>('[data-view-btn]');
+
+    for (const btn of scenarioButtons) {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.scenarioBtn;
+        for (const b of scenarioButtons) {
+          const isMatch = b.dataset.scenarioBtn === target;
+          b.classList.toggle('active', isMatch);
+          b.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        }
+        for (const panel of scenarioPanels) {
+          panel.classList.toggle('active', panel.dataset.scenarioPanel === target);
+        }
+      });
+    }
+
+    for (const btn of viewButtons) {
+      btn.addEventListener('click', () => {
+        const view = btn.dataset.viewBtn ?? 'split';
+        showcase.dataset.view = view;
+        for (const b of viewButtons) {
+          b.classList.toggle('active', b === btn);
+        }
+      });
+    }
+  }
+</script>
+
+<style>
+  .showcase {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 1rem;
+    padding: 1.15rem;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  }
+
+  .showcase-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .scenario-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .scenario-tab {
+    font-family: var(--font-sans);
+    font-size: 0.83rem;
+    font-weight: 600;
+    padding: 0.45rem 0.8rem;
+    border-radius: 0.5rem;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .scenario-tab:hover {
+    color: var(--text-primary);
+    background: var(--bg-elevated);
+  }
+
+  .scenario-tab.active {
+    color: var(--accent-emerald-bright);
+    background: var(--accent-emerald-dim);
+    border-color: rgba(16, 185, 129, 0.32);
+  }
+
+  .view-toggle {
+    display: inline-flex;
+    background: var(--bg-terminal);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.55rem;
+    padding: 0.2rem;
+  }
+
+  .view-btn {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 0.35rem 0.65rem;
+    border: none;
+    border-radius: 0.4rem;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .view-btn.active {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+  }
+
+  .scenario-panel {
+    display: none;
+  }
+
+  .scenario-panel.active {
+    display: block;
+  }
+
+  .terminals-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .showcase[data-view='human'] .terminals-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .showcase[data-view='human'] .pane-agent {
+    display: none;
+  }
+
+  .showcase[data-view='agent'] .terminals-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .showcase[data-view='agent'] .pane-human {
+    display: none;
+  }
+
+  .terminal-pane {
+    background: var(--bg-terminal);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.75rem;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .terminal-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.65rem 0.95rem;
+    background: rgba(17, 26, 41, 0.7);
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 0.78rem;
+  }
+
+  .terminal-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  .dot-emerald {
+    background: var(--accent-emerald);
+  }
+
+  .dot-cyan {
+    background: var(--accent-cyan);
+  }
+
+  .terminal-subcmd {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+
+  .agent-cmd-bar {
+    padding: 0.5rem 0.95rem;
+    border-bottom: 1px solid rgba(28, 40, 60, 0.6);
+    font-size: 0.78rem;
+    color: var(--accent-cyan);
+    background: rgba(12, 18, 29, 0.6);
+  }
+
+  .exit-pill {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.14rem 0.5rem;
+    border-radius: 999px;
+  }
+
+  .exit-pill.success {
+    color: var(--accent-emerald-bright);
+    background: var(--accent-emerald-dim);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+  }
+
+  .exit-pill.conflict {
+    color: #fbbf24;
+    background: var(--accent-amber-dim);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+  }
+
+  .terminal-body {
+    margin: 0;
+    padding: 1rem;
+    font-size: 0.8rem;
+    line-height: 1.55;
+    color: #cbd5e1;
+    overflow-x: auto;
+    flex: 1;
+  }
+
+  .json-body {
+    color: #bae6fd;
+  }
+
+  @media (max-width: 860px) {
+    .terminals-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

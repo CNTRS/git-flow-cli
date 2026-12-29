@@ -1,6 +1,7 @@
 # `gfc` (`git-flow-cli`)
 
 [![CI](https://github.com/CNTRS/git-flow-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/CNTRS/git-flow-cli/actions/workflows/ci.yml)
+[![Website](https://github.com/CNTRS/git-flow-cli/actions/workflows/deploy-website.yml/badge.svg)](https://cntrs.github.io/git-flow-cli/)
 
 **A local-first CLI tool for branch strategy management built for humans and AI agents.**
 
@@ -124,7 +125,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design and implementation pl
 Planned milestones in priority order (see section 10 of [ARCHITECTURE.md](ARCHITECTURE.md#10-roadmap-y-siguientes-iteraciones) for scope, value, effort, risk, and dependencies):
 
 - [x] **GitHub Actions CI** — Continuous validation workflow (`typecheck`, `oxlint`, `oxfmt --check`, `build`, `build:bin`, and `bun test`).
-- [ ] **Static Website with Astro** — `website/` workspace with dual Human/Agent landing page, strategy & AI contract docs, and static asset hosting.
+- [x] **Static Website with Astro** — `website/` workspace with dual Human/Agent landing page, strategy & AI contract docs, and static asset hosting.
 - [ ] **Native Binaries CD & `install.sh`** — Cross-platform `bun build --compile` binaries published to GitHub Releases with SHA-256 checksums and `install.sh`.
 - [ ] **Source Branch Synchronization (`gfc sync`, merge mode)** — Strategy-aware upstream sync (`planSync`, including `release ← main` in Gitflow), `upToDate` fast-path, and full conflict recovery via `gfc-state`, `snapshots`, `gfc continue`, and `gfc abort`.
 - [ ] **`finish --squash` Integration** — Squash merge support in `StepRunner` (`SQUASH_MSG` conflict handling, `git reset --merge` rollback, and optional `.gfc.json` default).

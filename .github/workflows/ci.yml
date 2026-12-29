@@ -58,3 +58,45 @@ jobs:
 
       - name: Verify npm package contents
         run: npm pack --dry-run
+
+  website:
+    name: Validate & Build Website
+    runs-on: ubuntu-latest
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install root dependencies & build CLI
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
+      - name: Install website dependencies
+        run: bun install --cwd website --frozen-lockfile
+
+      - name: Check Astro types and content
+        run: bun --cwd website run check
+
+      - name: Build static website
+        run: bun --cwd website run build
+
+      - name: Verify public static artifacts
+        run: |
+          test -f website/dist/index.html
+          test -f website/dist/install.sh
+          test -f website/dist/AI.md
+          test -f website/dist/schema.json
+          test -f website/dist/llms.txt
