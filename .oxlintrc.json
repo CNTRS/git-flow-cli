@@ -5,5 +5,11 @@
     "correctness": "error",
     "suspicious": "warn"
   },
-  "ignorePatterns": ["dist/**", "coverage/**", "node_modules/**", "website/**"]
+  "ignorePatterns": [
+    "dist/**",
+    "bin/**",
+    "coverage/**",
+    "node_modules/**",
+    "website/**"
+  ]
 }

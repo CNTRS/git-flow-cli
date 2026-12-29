@@ -46,7 +46,7 @@ const llmsTxt = `# gfc (git-flow-cli)
 
 - [AI Quick Reference (AI.md)](${siteBase}/AI.md): Compact agent protocol, commands, exit codes (0, 1, 2), and error codes.
 - [Live CLI JSON Schema (schema.json)](${siteBase}/schema.json): Complete \`gfc --describe\` specification generated from Zod v4 schemas.
-- [Installer Script (install.sh)](${siteBase}/install.sh): POSIX shell installer for \`gfc\` Linux native binaries (macOS and Windows coming soon).
+- [Installer Script (install.sh)](${siteBase}/install.sh): POSIX shell installer for \`gfc\` native binaries (Linux glibc/musl incl. WSL, and macOS; Windows \`.zip\` available on GitHub Releases).
 
 ## Documentation
 

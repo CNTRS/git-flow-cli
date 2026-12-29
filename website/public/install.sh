@@ -28,14 +28,12 @@ detect_os() {
   os_raw="$(uname -s)"
   case "$os_raw" in
     Linux) echo "linux" ;;
-    # macOS and Windows native binaries will be enabled in upcoming releases:
-    # Darwin) echo "darwin" ;;
-    # MINGW*|MSYS*|CYGWIN*) echo "win32" ;;
-    Darwin|MINGW*|MSYS*|CYGWIN*)
-      err "Prebuilt binaries are currently only available for Linux. macOS and Windows support is coming soon."
+    Darwin) echo "darwin" ;;
+    MINGW*|MSYS*|CYGWIN*)
+      err "Native Windows installer is not supported via shell script. Download gfc-win32-x64.zip from https://github.com/${REPO}/releases (if you use WSL, run this script inside your WSL Linux shell)."
       ;;
     *)
-      err "Unsupported operating system: ${os_raw} (currently Linux only; macOS and Windows coming soon)."
+      err "Unsupported operating system: ${os_raw}"
       ;;
   esac
 }
@@ -49,6 +47,34 @@ detect_arch() {
       err "Unsupported CPU architecture: ${arch_raw}"
       ;;
   esac
+}
+
+detect_libc() {
+  if [ -n "${GFC_LIBC:-}" ]; then
+    case "$GFC_LIBC" in
+      gnu|glibc) echo ""; return ;;
+      musl) echo "-musl"; return ;;
+      *)
+        err "Invalid GFC_LIBC value '${GFC_LIBC}'. Expected 'gnu' or 'musl'."
+        ;;
+    esac
+  fi
+
+  for musl_loader in /lib/ld-musl-*.so.1; do
+    if [ -e "$musl_loader" ]; then
+      echo "-musl"
+      return
+    fi
+  done
+
+  if command -v ldd >/dev/null 2>&1; then
+    if ldd --version 2>&1 | grep -qi musl; then
+      echo "-musl"
+      return
+    fi
+  fi
+
+  echo ""
 }
 
 verify_sha256() {
@@ -78,12 +104,21 @@ main() {
   need_cmd curl
   need_cmd uname
   need_cmd awk
+  need_cmd tar
 
   os="$(detect_os)"
   arch="$(detect_arch)"
-  asset="${BIN_NAME}-${os}-${arch}"
+  libc_suffix=""
+  if [ "$os" = "linux" ]; then
+    libc_suffix="$(detect_libc)"
+  fi
 
-  if [ "$VERSION" = "latest" ]; then
+  asset="${BIN_NAME}-${os}-${arch}${libc_suffix}"
+  archive="${asset}.tar.gz"
+
+  if [ -n "${GFC_RELEASE_BASE_URL:-}" ]; then
+    base_url="${GFC_RELEASE_BASE_URL%/}"
+  elif [ "$VERSION" = "latest" ]; then
     base_url="https://github.com/${REPO}/releases/latest/download"
   else
     tag="${VERSION#v}"
@@ -91,26 +126,54 @@ main() {
   fi
 
   tmp_dir="$(mktemp -d)"
-  trap 'rm -rf "$tmp_dir"' EXIT INT TERM
+  target_tmp=""
+  cleanup() {
+    rm -rf "$tmp_dir"
+    if [ -n "$target_tmp" ] && [ -e "$target_tmp" ]; then
+      rm -f "$target_tmp"
+    fi
+  }
+  trap cleanup EXIT INT TERM
 
-  bin_tmp="${tmp_dir}/${asset}"
+  archive_tmp="${tmp_dir}/${archive}"
   sum_tmp="${tmp_dir}/checksums.txt"
+  extract_dir="${tmp_dir}/extract"
 
-  log "Downloading ${asset} (${VERSION}) from ${REPO}..."
-  if ! curl -fsSL "${base_url}/${asset}" -o "$bin_tmp"; then
-    err "Could not download '${asset}' from ${base_url}. Prebuilt release binaries may not be published yet — check https://github.com/${REPO}/releases."
+  log "Downloading ${archive} (${VERSION}) from ${base_url}..."
+  if ! curl -fsSL "${base_url}/${archive}" -o "$archive_tmp"; then
+    err "Could not download '${archive}' from ${base_url}. Check https://github.com/${REPO}/releases."
   fi
 
-  if curl -fsSL "${base_url}/checksums.txt" -o "$sum_tmp" 2>/dev/null; then
-    log "Verifying SHA-256 checksum..."
-    verify_sha256 "$bin_tmp" "$asset" "$sum_tmp"
+  log "Downloading checksums.txt..."
+  if ! curl -fsSL "${base_url}/checksums.txt" -o "$sum_tmp"; then
+    err "Could not download 'checksums.txt' from ${base_url}. Refusing to install without SHA-256 verification."
+  fi
+
+  log "Verifying SHA-256 checksum..."
+  verify_sha256 "$archive_tmp" "$archive" "$sum_tmp"
+
+  mkdir -p "$extract_dir"
+  tar -xzf "$archive_tmp" -C "$extract_dir"
+
+  extracted_bin="${extract_dir}/${BIN_NAME}"
+  if [ ! -f "$extracted_bin" ]; then
+    err "Archive '${archive}' did not contain expected binary '${BIN_NAME}'."
   fi
 
   mkdir -p "$INSTALL_DIR"
-  chmod +x "$bin_tmp"
-  mv "$bin_tmp" "${INSTALL_DIR}/${BIN_NAME}"
+  target_tmp="${INSTALL_DIR}/.${BIN_NAME}.tmp.$$"
+  cp "$extracted_bin" "$target_tmp"
+  chmod 755 "$target_tmp"
 
-  log "Installed ${BIN_NAME} to ${INSTALL_DIR}/${BIN_NAME}"
+  if [ "$os" = "darwin" ] && command -v xattr >/dev/null 2>&1; then
+    xattr -d com.apple.quarantine "$target_tmp" 2>/dev/null || true
+  fi
+
+  mv -f "$target_tmp" "${INSTALL_DIR}/${BIN_NAME}"
+  target_tmp=""
+
+  installed_version="$("${INSTALL_DIR}/${BIN_NAME}" --version)"
+  log "Installed ${BIN_NAME} ${installed_version} to ${INSTALL_DIR}/${BIN_NAME}"
 
   case ":${PATH}:" in
     *":${INSTALL_DIR}:"*) ;;
