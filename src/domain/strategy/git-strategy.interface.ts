@@ -21,6 +21,14 @@ export interface FinishOptions {
   keepBranch?: boolean;
 }
 
+export interface SyncPlan {
+  pendingAction: 'SYNC';
+  workType: WorkType;
+  workBranch: string;
+  sourceBranch: string;
+  steps: FlowStep[];
+}
+
 export interface GitStrategy {
   readonly name: StrategyType;
   detectWorkType(branchName: string): WorkType | null;
@@ -30,4 +38,5 @@ export interface GitStrategy {
     currentBranch: string,
     options?: FinishOptions,
   ): FinishPlan;
+  planSync(currentBranch: string): SyncPlan;
 }

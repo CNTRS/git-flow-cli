@@ -7,6 +7,7 @@ import { InitUseCase } from '../application/init.use-case.js';
 import type { CliResponse, ErrorResponse } from '../application/responses.js';
 import { StartWorkUseCase } from '../application/start-work.use-case.js';
 import { StatusUseCase } from '../application/status.use-case.js';
+import { SyncUseCase } from '../application/sync.use-case.js';
 import type { WorkType } from '../domain/config.model.js';
 import { AppError } from '../domain/errors.js';
 import { ConfigRepository } from '../infrastructure/config/config.repository.js';
@@ -15,7 +16,11 @@ import { GitAdapter } from '../infrastructure/git/git.adapter.js';
 import { buildDescribePayload } from './command-registry.js';
 import { formatJson } from './formatters/json.formatter.js';
 import { formatText } from './formatters/text.formatter.js';
-import { confirmAbort, confirmFinish } from './prompts/confirm.prompt.js';
+import {
+  confirmAbort,
+  confirmFinish,
+  confirmSync,
+} from './prompts/confirm.prompt.js';
 import { resolveInitInput } from './prompts/init.prompt.js';
 import {
   clackPromptDriver,
@@ -199,6 +204,40 @@ program
       return useCase.execute();
     });
   });
+
+program
+  .command('sync')
+  .description('Sync the current work branch with its strategy source branch')
+  .option(
+    '--pull',
+    "Fetch 'origin' and merge remote changes for the current work branch before syncing",
+  )
+  .option(
+    '--pull-source',
+    "Fast-forward the local source branch from 'origin' without switching branches before syncing",
+  )
+  .action(
+    async (opts: { pull?: boolean; pullSource?: boolean }, cmd: Command) => {
+      await runAction(cmd, async ({ interactive }) => {
+        const { git, configRepo, stateRepo } = createDependencies();
+        if (interactive && (await git.isGitRepo())) {
+          await confirmSync(
+            await git.getCurrentBranch(),
+            {
+              pull: Boolean(opts.pull),
+              pullSource: Boolean(opts.pullSource),
+            },
+            interactive,
+          );
+        }
+        const useCase = new SyncUseCase(git, configRepo, stateRepo);
+        return useCase.execute({
+          pull: Boolean(opts.pull),
+          pullSource: Boolean(opts.pullSource),
+        });
+      });
+    },
+  );
 
 program
   .command('continue')

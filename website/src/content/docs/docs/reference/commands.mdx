@@ -20,6 +20,7 @@ This reference mirrors `src/ui/command-registry.ts` and is verified in CI agains
 | :--- | :--- | :--- | :--- |
 | `gfc init` | — | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches` | `0`, `1` |
 | `gfc status` | — | — | `0`, `1` |
+| `gfc sync` | — | `--pull`, `--pull-source` | `0`, `1`, `2` |
 | `gfc continue` | — | — | `0`, `1`, `2` |
 | `gfc abort` | — | — | `0`, `1` |
 | `gfc feature start` | `<name>` | — | `0`, `1` |
@@ -43,6 +44,15 @@ Initialize or update `.gfc.json` at the repository root.
 ### `gfc status`
 
 Inspect whether `.gfc.json` is initialized, the active `strategy`, `currentBranch`, detected `workType` (`feature`, `hotfix`, `release`, or `null`), working tree cleanliness (`isDirty`), any active `pendingFlow` or orphaned `staleFlow`, and the `recommendedAction`.
+
+### `gfc sync [--pull] [--pull-source]`
+
+Synchronize the currently checked-out work branch (`feature/*`, `hotfix/*`, or `release/*`) with upstream changes from its strategy source branch (`main`, or `develop` for Gitflow features — note that Gitflow `release/*` branches sync strictly from `main` so only production hotfixes are absorbed).
+
+- **Local-first by default:** merges the local source branch into the active work branch (`--no-ff`), returning `"upToDate": true` without creating extra merge commits when the source branch is already an ancestor.
+- `--pull` — Fetches `origin` and, if `origin/<currentBranch>` exists and has new commits, merges it into `<currentBranch>` before integrating the strategy source branch.
+- `--pull-source` — Fast-forwards the local source branch from `origin` **without switching branches** (`git fetch -- origin refs/heads/<source>:refs/heads/<source>`) before merging it into `<currentBranch>`.
+- On conflict, persists atomic `.git/gfc-state` with `snapshots[<currentBranch>]` and exits with `2` (`CONFLICT`), supporting full recovery via `gfc continue` and `gfc abort`.
 
 ### `gfc continue`
 

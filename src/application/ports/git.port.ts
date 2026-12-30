@@ -26,4 +26,9 @@ export interface GitPort {
     options?: { force?: boolean },
   ): Promise<void>;
   resetBranchToCommit(branch: string, sha: string): Promise<void>;
+  isAncestor(ancestorRef: string, descendantRef: string): Promise<boolean>;
+  remoteExists(remote: string): Promise<boolean>;
+  remoteBranchExists(remote: string, branch: string): Promise<boolean>;
+  fetchRemote(remote: string): Promise<void>;
+  pullBranchWithoutCheckout(remote: string, branch: string): Promise<void>;
 }

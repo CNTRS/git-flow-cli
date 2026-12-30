@@ -126,4 +126,61 @@ describe('GitflowStrategy', () => {
       }),
     );
   });
+
+  it('plans sync from develop for feature and from main for release and hotfix', () => {
+    const strategy = new GitflowStrategy(baseConfig);
+
+    expect(strategy.planSync('feature/login')).toEqual({
+      pendingAction: 'SYNC',
+      workType: 'feature',
+      workBranch: 'feature/login',
+      sourceBranch: 'develop',
+      steps: [
+        {
+          type: 'MERGE',
+          targetBranch: 'feature/login',
+          sourceBranch: 'develop',
+        },
+      ],
+    });
+
+    expect(strategy.planSync('release/1.2.0')).toEqual({
+      pendingAction: 'SYNC',
+      workType: 'release',
+      workBranch: 'release/1.2.0',
+      sourceBranch: 'main',
+      steps: [
+        {
+          type: 'MERGE',
+          targetBranch: 'release/1.2.0',
+          sourceBranch: 'main',
+        },
+      ],
+    });
+
+    expect(strategy.planSync('hotfix/1.2.1')).toEqual({
+      pendingAction: 'SYNC',
+      workType: 'hotfix',
+      workBranch: 'hotfix/1.2.1',
+      sourceBranch: 'main',
+      steps: [
+        {
+          type: 'MERGE',
+          targetBranch: 'hotfix/1.2.1',
+          sourceBranch: 'main',
+        },
+      ],
+    });
+
+    expect(() => strategy.planSync('main')).toThrowError(
+      expect.objectContaining({
+        code: 'BRANCH_TYPE_MISMATCH',
+      }),
+    );
+    expect(() => strategy.planSync('develop')).toThrowError(
+      expect.objectContaining({
+        code: 'BRANCH_TYPE_MISMATCH',
+      }),
+    );
+  });
 });

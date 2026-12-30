@@ -11,6 +11,7 @@ import {
   InitResponseSchema,
   StartWorkResponseSchema,
   StatusResponseSchema,
+  SyncSuccessResponseSchema,
 } from '../../src/application/responses.js';
 import { ERROR_CODES } from '../../src/domain/errors.js';
 import {
@@ -64,7 +65,7 @@ describe('CLI agentic contract & anti-drift', () => {
       ['json', 'yes', 'describe'],
     );
     expect(spec.errorCodes).toEqual([...ERROR_CODES]);
-    expect(spec.commands).toHaveLength(10);
+    expect(spec.commands).toHaveLength(11);
 
     for (const command of spec.commands) {
       expect(command.exitCodes['0'].schema.type).toBe('object');
@@ -75,7 +76,11 @@ describe('CLI agentic contract & anti-drift', () => {
       if (command.name.endsWith('start')) {
         expect(command.exitCodes['2']).toBeUndefined();
       }
-      if (command.name.endsWith('finish') || command.name === 'continue') {
+      if (
+        command.name.endsWith('finish') ||
+        command.name === 'continue' ||
+        command.name === 'sync'
+      ) {
         expect(command.exitCodes['2'].status).toBe('CONFLICT');
         expect(command.exitCodes['2'].schema.type).toBe('object');
       }
@@ -178,13 +183,17 @@ describe('CLI agentic contract & anti-drift', () => {
     await runGit(repo, ['add', '.gfc.json']);
     await runGit(repo, ['commit', '-m', 'Add config']);
 
-    // 4. Clean feature lifecycle
+    // 4. Clean feature lifecycle (including sync)
     const start1 = await runGfc(repo, ['feature', 'start', 'alpha', '--json']);
     expect(start1.exitCode).toBe(0);
     expect(StartWorkResponseSchema.parse(start1.json).currentBranch).toBe(
       'feature/alpha',
     );
     await writeAndCommit(repo, 'alpha.txt', 'alpha\n', 'Add alpha');
+
+    const sync1 = await runGfc(repo, ['sync', '--json']);
+    expect(sync1.exitCode).toBe(0);
+    expect(SyncSuccessResponseSchema.parse(sync1.json).upToDate).toBe(true);
 
     const finish1 = await runGfc(repo, ['feature', 'finish', '--json']);
     expect(finish1.exitCode).toBe(0);

@@ -222,4 +222,119 @@ describe('GitAdapter (integration)', () => {
       code: 'GIT_COMMAND_FAILED',
     });
   });
+
+  it('checks commit ancestry accurately across local and remote-tracking refs', async () => {
+    const repo = await makeRepo();
+    const git = new GitAdapter(repo);
+
+    await git.createAndCheckoutBranch('feature/ancestry', 'main');
+    expect(await git.isAncestor('main', 'feature/ancestry')).toBe(true);
+    expect(await git.isAncestor('feature/ancestry', 'main')).toBe(true);
+
+    await writeAndCommit(repo, 'feature.txt', 'v1\n', 'Feature commit');
+    expect(await git.isAncestor('main', 'feature/ancestry')).toBe(true);
+    expect(await git.isAncestor('feature/ancestry', 'main')).toBe(false);
+
+    await git.checkout('main');
+    await writeAndCommit(repo, 'main.txt', 'v1\n', 'Main commit');
+    expect(await git.isAncestor('main', 'feature/ancestry')).toBe(false);
+    expect(await git.isAncestor('feature/ancestry', 'main')).toBe(false);
+
+    await expect(git.isAncestor('-bad', 'main')).rejects.toMatchObject({
+      code: 'INVALID_BRANCH_NAME',
+    });
+    await expect(git.isAncestor('missing-ref', 'main')).rejects.toMatchObject({
+      code: 'GIT_COMMAND_FAILED',
+    });
+  });
+
+  it('fetches remotes and fast-forwards non-checked-out branches without switching HEAD', async () => {
+    const bareRemote = await makeDir();
+    await runGit(bareRemote, ['init', '--bare', '-b', 'main']);
+
+    const repo = await makeRepo();
+    const git = new GitAdapter(repo);
+
+    expect(await git.remoteExists('origin')).toBe(false);
+    expect(await git.remoteExists('-bad')).toBe(false);
+
+    await runGit(repo, ['remote', 'add', 'origin', bareRemote]);
+    expect(await git.remoteExists('origin')).toBe(true);
+    await runGit(repo, ['push', '-u', 'origin', 'main']);
+
+    // Clone a peer repo to push upstream commits to origin/main and origin/feature/team
+    const peerDir = await makeDir();
+    const peerRepo = path.join(peerDir, 'peer');
+    await runGit(peerDir, ['clone', bareRemote, peerRepo]);
+    await runGit(peerRepo, ['config', 'user.name', 'Peer User']);
+    await runGit(peerRepo, ['config', 'user.email', 'peer@example.com']);
+
+    await git.createAndCheckoutBranch('feature/team', 'main');
+    await runGit(repo, ['push', '-u', 'origin', 'feature/team']);
+
+    // Peer advances both main and feature/team on origin
+    const remoteMainSha = await writeAndCommit(
+      peerRepo,
+      'upstream.txt',
+      'from peer main\n',
+      'Upstream main update',
+    );
+    await runGit(peerRepo, ['push', 'origin', 'main']);
+
+    await runGit(peerRepo, ['fetch', 'origin']);
+    await runGit(peerRepo, ['checkout', 'feature/team']);
+    const remoteFeatureSha = await writeAndCommit(
+      peerRepo,
+      'peer-feature.txt',
+      'from peer feature\n',
+      'Upstream feature update',
+    );
+    await runGit(peerRepo, ['push', 'origin', 'feature/team']);
+
+    // While staying on feature/team in local repo, pull main without checkout
+    expect(await git.getCurrentBranch()).toBe('feature/team');
+    await git.pullBranchWithoutCheckout('origin', 'main');
+    expect(await git.getCurrentBranch()).toBe('feature/team');
+    expect(await git.getBranchCommit('main')).toBe(remoteMainSha);
+
+    // Fetch origin and inspect remote-tracking branches
+    await git.fetchRemote('origin');
+    expect(await git.remoteBranchExists('origin', 'feature/team')).toBe(true);
+    expect(await git.remoteBranchExists('origin', 'feature/local-only')).toBe(
+      false,
+    );
+    expect(await git.isAncestor('origin/feature/team', 'feature/team')).toBe(
+      false,
+    );
+
+    const mergeRemote = await git.mergeNoFf('origin/feature/team');
+    expect(mergeRemote).toEqual({ status: 'MERGED' });
+    expect(await git.isAncestor('origin/feature/team', 'feature/team')).toBe(
+      true,
+    );
+    expect(await runGit(repo, ['rev-parse', 'origin/feature/team'])).toBe(
+      remoteFeatureSha,
+    );
+
+    // Diverge local main and remote main to ensure non-fast-forward is safely rejected
+    await git.checkout('main');
+    await writeAndCommit(repo, 'local-main.txt', 'local only\n', 'Local main');
+    await git.checkout('feature/team');
+
+    await runGit(peerRepo, ['checkout', 'main']);
+    await writeAndCommit(
+      peerRepo,
+      'remote-main-2.txt',
+      'remote diverged\n',
+      'Diverged remote main',
+    );
+    await runGit(peerRepo, ['push', 'origin', 'main']);
+
+    await expect(
+      git.pullBranchWithoutCheckout('origin', 'main'),
+    ).rejects.toMatchObject({
+      code: 'GIT_COMMAND_FAILED',
+    });
+    expect(await git.getCurrentBranch()).toBe('feature/team');
+  });
 });

@@ -61,3 +61,11 @@ gfc hotfix finish --json
 :::tip[Multi-Merge Conflict Safety]
 If step 1 (`MERGE(main)`) and step 2 (`CREATE_TAG(v1.4.1)`) succeed, but step 3 (`MERGE(develop)`) conflicts with ongoing work on `develop`, `gfc` pauses at `develop` with `exitCode: 2`. Running `gfc continue` resumes from step 3 without re-running step 1 or recreating the tag; running `gfc abort` rolls back **both** `develop` and `main` to their pre-finish SHAs and deletes `v1.4.1`.
 :::
+
+## Upstream Synchronization (`gfc sync`)
+
+While working on an open Gitflow branch, run `gfc sync` (optionally with `--pull` and/or `--pull-source`) to bring upstream commits into your branch:
+
+- **`feature/*` ← `develop`:** Keeps your feature aligned with ongoing integration work on `develop`.
+- **`hotfix/*` ← `main`:** Absorbs any concurrent production commits on `main`.
+- **`release/*` ← `main` (strictly):** Even though a release branch is initially cut from `develop`, once open it **only syncs from `main`** so urgent production hotfixes are absorbed without accidentally pulling unscheduled next-iteration features from `develop`.

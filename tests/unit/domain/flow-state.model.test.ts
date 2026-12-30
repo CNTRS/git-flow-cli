@@ -64,6 +64,13 @@ describe('FlowStateSchema', () => {
     expect(formatFlowStep({ type: 'MERGE', targetBranch: 'main' })).toBe(
       'MERGE:main',
     );
+    expect(
+      formatFlowStep({
+        type: 'MERGE',
+        targetBranch: 'feature/auth',
+        sourceBranch: 'main',
+      }),
+    ).toBe('MERGE:main->feature/auth');
     expect(formatFlowStep({ type: 'CREATE_TAG', tagName: 'v1.2.1' })).toBe(
       'CREATE_TAG:v1.2.1',
     );
@@ -73,5 +80,43 @@ describe('FlowStateSchema', () => {
         branch: 'hotfix/1.2.1',
       }),
     ).toBe('DELETE_LOCAL_BRANCH:hotfix/1.2.1');
+  });
+
+  it('parses a SYNC flow state with sourceBranch', () => {
+    const parsed = FlowStateSchema.parse({
+      version: 1,
+      pendingAction: 'SYNC',
+      strategy: 'gitflow',
+      workBranch: 'release/1.2.0',
+      originalBranch: 'release/1.2.0',
+      sourceBranch: 'main',
+      snapshots: {
+        'release/1.2.0': 'abc1234',
+      },
+      completedSteps: [
+        {
+          type: 'MERGE',
+          targetBranch: 'release/1.2.0',
+          sourceBranch: 'origin/release/1.2.0',
+        },
+      ],
+      remainingSteps: [
+        {
+          type: 'MERGE',
+          targetBranch: 'release/1.2.0',
+          sourceBranch: 'main',
+        },
+      ],
+    });
+
+    expect(parsed.pendingAction).toBe('SYNC');
+    expect(parsed.sourceBranch).toBe('main');
+    expect(parsed.operation).toBe('MERGE');
+    expect(formatFlowStep(parsed.completedSteps[0]!)).toBe(
+      'MERGE:origin/release/1.2.0->release/1.2.0',
+    );
+    expect(formatFlowStep(parsed.remainingSteps[0]!)).toBe(
+      'MERGE:main->release/1.2.0',
+    );
   });
 });

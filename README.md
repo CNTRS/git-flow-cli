@@ -55,6 +55,7 @@ gfc init
 gfc status
 gfc feature start auth-jwt
 # make changes and commit
+gfc sync
 gfc feature finish
 ```
 
@@ -66,6 +67,7 @@ gfc status --json
 gfc init --strategy trunk --json
 gfc feature start auth-jwt --json
 # edit, stage, and commit tracked changes
+gfc sync --json
 gfc feature finish --json
 ```
 
@@ -75,19 +77,20 @@ When `--json` is passed, `stdout` emits **exclusively** valid JSON. Non-interact
 
 Configuration is stored in `.gfc.json` at the repository root and validated with Zod v4.
 
-| Strategy  | Work Type | Base Branch | Finish Steps                                                            | Tag                    |
-| --------- | --------- | ----------- | ----------------------------------------------------------------------- | ---------------------- |
-| `trunk`   | `feature` | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
-| `trunk`   | `hotfix`  | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
-| `trunk`   | `release` | Unsupported | `UNSUPPORTED_WORK_TYPE`                                                 | —                      |
-| `gitflow` | `feature` | `develop`   | `MERGE(develop)` → `DELETE_LOCAL_BRANCH`                                | No                     |
-| `gitflow` | `release` | `develop`   | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `gitflow` | `hotfix`  | `main`      | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `oneflow` | `feature` | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
-| `oneflow` | `release` | `main`      | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
-| `oneflow` | `hotfix`  | `main`      | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
+| Strategy  | Work Type | Base Branch (`start`) | Sync Source (`sync`) | Finish Steps                                                            | Tag                    |
+| --------- | --------- | --------------------- | -------------------- | ----------------------------------------------------------------------- | ---------------------- |
+| `trunk`   | `feature` | `main`                | `main`               | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `trunk`   | `hotfix`  | `main`                | `main`               | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `trunk`   | `release` | Unsupported           | —                    | `UNSUPPORTED_WORK_TYPE`                                                 | —                      |
+| `gitflow` | `feature` | `develop`             | `develop`            | `MERGE(develop)` → `DELETE_LOCAL_BRANCH`                                | No                     |
+| `gitflow` | `release` | `develop`             | `main`               | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `gitflow` | `hotfix`  | `main`                | `main`               | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `oneflow` | `feature` | `main`                | `main`               | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `oneflow` | `release` | `main`                | `main`               | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
+| `oneflow` | `hotfix`  | `main`                | `main`               | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
 
 Pass `--keep` on `finish` (or set `"deleteBranchOnFinish": false` in `.gfc.json`) to preserve the local branch.
+On `gfc sync`, pass `--pull` to fetch `origin` and merge remote changes for the active work branch first, and `--pull-source` to fast-forward the local source branch from `origin` without switching branches.
 
 ## Conflict Handling (`continue` / `abort`)
 
@@ -139,9 +142,9 @@ Planned milestones in priority order (see section 10 of [ARCHITECTURE.md](ARCHIT
 - [x] **GitHub Actions CI** — Continuous validation workflow (`typecheck`, `oxlint`, `oxfmt --check`, `build`, `build:bin`, and `bun test`).
 - [x] **Static Website with Astro** — `website/` workspace with dual Human/Agent landing page, strategy & AI contract docs, and static asset hosting.
 - [x] **Native Binaries CD & `install.sh`** — Cross-platform `bun build --compile` binaries published to GitHub Releases with SHA-256 checksums and `install.sh`.
-- [ ] **Source Branch Synchronization (`gfc sync`, merge mode)** — Strategy-aware upstream sync (`planSync`, including `release ← main` in Gitflow), `upToDate` fast-path, and full conflict recovery via `gfc-state`, `snapshots`, `gfc continue`, and `gfc abort`.
+- [x] **Source Branch Synchronization (`gfc sync`, merge mode + opt-in `--pull` / `--pull-source`)** — Strategy-aware upstream sync (`planSync`, including `release ← main` in Gitflow), checkout-free remote source fast-forward, `upToDate` fast-path, and full conflict recovery via `gfc-state`, `snapshots`, `gfc continue`, and `gfc abort`.
 - [ ] **`finish --squash` Integration** — Squash merge support in `StepRunner` (`SQUASH_MSG` conflict handling, `git reset --merge` rollback, and optional `.gfc.json` default).
-- [ ] **Opt-in Remote Synchronization** — Explicit `--fetch` (on `start` and `sync`), `--push`, and `--delete-remote` flags while preserving local-first defaults.
+- [ ] **Opt-in Remote Synchronization** — Explicit `--fetch` (on `start`), `--push` and `--delete-remote` (on `finish`), optional `.gfc.json` remote defaults, and multi-remote (`upstream` + `origin`) support while preserving local-first defaults.
 - [ ] **`github-flow` Strategy** — Direct `main` integration with short-lived branches and optional prefixes.
 - [ ] **`env` Strategy (`gfc promote`)** — Environment branching (`main → staging → production`) with `gfc promote` and hotfix back-merges.
 - [ ] **`gitlab-flow` Strategy** — Upstream-first workflow linked to deployment environment branches, reusing `gfc promote`.

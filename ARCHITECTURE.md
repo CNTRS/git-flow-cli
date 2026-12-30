@@ -355,6 +355,7 @@ git-flow-cli/
 | -------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ------------- |
 | `gfc init`     | Inicializa o actualiza `.gfc.json`                                                                     | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches` | `0`, `1`      |
 | `gfc status`   | Devuelve estrategia activa, rama actual, estado del working tree, flujo pendiente y acción recomendada | —                                                                                                  | `0`, `1`      |
+| `gfc sync`     | Sincroniza la rama de trabajo activa con su rama origen estratégica (local-first por defecto)          | `--pull`, `--pull-source`                                                                          | `0`, `1`, `2` |
 | `gfc continue` | Reanuda un flujo interrumpido tras resolver conflictos                                                 | —                                                                                                  | `0`, `1`, `2` |
 | `gfc abort`    | Cancela un flujo interrumpido y revierte ramas/tags mediante `snapshots`                               | —                                                                                                  | `0`, `1`      |
 
@@ -438,6 +439,24 @@ gfc release finish [--keep] [--json] [-y]
   "baseBranch": "main",
   "currentBranch": "feature/auth-jwt",
   "message": "Created and switched to branch 'feature/auth-jwt' from 'main'."
+}
+```
+
+#### `gfc sync --json` (`exitCode: 0`)
+
+```json
+{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "SYNC",
+  "strategy": "gitflow",
+  "workType": "release",
+  "sourceBranch": "main",
+  "currentBranch": "release/1.2.0",
+  "pulledCurrentBranch": false,
+  "pulledSourceBranch": false,
+  "upToDate": false,
+  "message": "Synced 'release/1.2.0' with changes from 'main'."
 }
 ```
 
@@ -659,9 +678,9 @@ Tras completar las Fases 0–6 y la migración del toolchain a **Bun + Oxc**, la
    - **Alcance:** Compilación multi-plataforma mediante `bun build --compile` (`linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, `win32-x64`), publicación en GitHub Releases con checksums SHA-256 y script instalador (`curl -fsSL <url>/install.sh | sh`) que detecta OS/arquitectura, valida el checksum e instala `gfc` en `~/.local/bin` (o `/usr/local/bin`).
    - **Dependencias:** Conecta con el CI en GitHub Actions y con la web estática con Astro (publicación y enlace del instalador).
 
-4. **Sincronización con Rama Origen (`gfc sync`, modo `merge`)**
+4. **Sincronización con Rama Origen (`gfc sync`, modo `merge` + `--pull` / `--pull-source`)**
    - **Valor:** Muy Alto · **Esfuerzo:** Medio-Bajo · **Riesgo:** Bajo
-   - **Alcance:** Comando `gfc sync` que detecta la rama activa (`detectWorkType`), resuelve su rama origen según la estrategia (`planSync`, incluyendo `release ← main` en `gitflow` para absorber únicamente hotfixes de producción), detecta si ya está al día (`upToDate`) e integra los cambios mediante merge sobre `workBranch` con soporte completo de conflictos (`exitCode: 2`), `snapshots[workBranch]`, `gfc continue` y `gfc abort`.
+   - **Alcance:** Comando `gfc sync` que detecta la rama activa (`detectWorkType`), resuelve su rama origen según la estrategia (`planSync`, incluyendo `release ← main` en `gitflow` para absorber únicamente hotfixes de producción), soporta flags opt-in `--pull` (traer cambios remotos de la rama actual desde `origin`) y `--pull-source` (fast-forward seguro de la rama origen desde `origin` sin cambiar de rama vía `git fetch -- origin refs/heads/<branch>:refs/heads/<branch>`), detecta si ya está al día (`upToDate`) e integra los cambios mediante merge sobre `workBranch` con soporte completo de conflictos (`exitCode: 2`), `snapshots[workBranch]`, `gfc continue` y `gfc abort`.
    - **Dependencias:** Ninguna; reutiliza el `StepRunner`, la detección de `MERGE_HEAD` y el rollback por `snapshots` existentes.
 
 5. **Integración `finish --squash`**
@@ -671,8 +690,8 @@ Tras completar las Fases 0–6 y la migración del toolchain a **Bun + Oxc**, la
 
 6. **Sincronización Remota Opt-in**
    - **Valor:** Alto · **Esfuerzo:** Medio · **Riesgo:** Medio
-   - **Alcance:** Flags explícitos `--fetch` (en `start` y `sync`), `--push` y `--delete-remote` (en `finish`), manteniendo _local-first_ por defecto. Los pasos de red se ejecutan de forma segura respecto al `StepRunner` y se validan en tests contra repositorios `git --bare` locales.
-   - **Dependencias:** Ninguna.
+   - **Alcance:** Extiende la semilla remota introducida en `gfc sync` (`--pull` y `--pull-source`) con flags explícitos `--fetch` (en `start`), `--push` y `--delete-remote` (en `finish`), configuración opt-in opcional en `.gfc.json` (para proyectos que deseen activar sincronización remota por defecto) y soporte global para repositorios con múltiples remotos (ej. `upstream` + `origin` en flujos basados en forks), manteniendo _local-first_ por defecto. Los pasos de red se ejecutan de forma segura respecto al `StepRunner` y se validan en tests contra repositorios `git --bare` locales.
+   - **Dependencias:** Se apoya en las primitivas de `GitPort` introducidas en `gfc sync`.
 
 7. **Estrategia `github-flow`**
    - **Valor:** Medio-Alto · **Esfuerzo:** Bajo · **Riesgo:** Muy Bajo

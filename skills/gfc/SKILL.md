@@ -17,7 +17,8 @@ description: Manage Git branches safely using trunk, gitflow, or oneflow strateg
    - Stage them with `git add <files>`.
    - Run `gfc continue --json` (repeat if another merge step conflicts, such as Gitflow's back-merge into `develop`).
 5. **Use `gfc abort --json`** to cleanly roll back an in-progress or stale flow (it restores snapshot SHAs, deletes created tags, checks out `originalBranch`, and removes `gfc-state`).
-6. **Commit tracked changes first**: `start` and `finish` require a clean working tree (`DIRTY_WORKING_TREE` on exit code `1`).
+6. **Commit tracked changes first**: `start`, `sync`, and `finish` require a clean working tree (`DIRTY_WORKING_TREE` on exit code `1`).
+7. **Sync active work branches safely with `gfc sync --json`**: merges upstream changes from the strategy source branch (`release/*` syncs from `main` in `gitflow`). Pass `--pull` and/or `--pull-source` only when remote synchronization with `origin` is explicitly desired.
 
 ## Standard Workflow
 
@@ -27,6 +28,7 @@ gfc status --json
 gfc init --strategy trunk --json        # only if initialized is false
 gfc feature start auth-jwt --json
 # edit, test, git add, git commit
+gfc sync --json                         # optional: sync from source branch (exit 0 or 2)
 gfc feature finish --json               # exit 0 (done) or 2 (conflict)
 ```
 

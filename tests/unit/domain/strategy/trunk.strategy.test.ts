@@ -95,4 +95,47 @@ describe('TrunkStrategy', () => {
       }),
     );
   });
+
+  it('plans sync from main for feature and hotfix and rejects base/unknown branches', () => {
+    const strategy = new TrunkStrategy(baseConfig);
+
+    expect(strategy.planSync('feature/auth-jwt')).toEqual({
+      pendingAction: 'SYNC',
+      workType: 'feature',
+      workBranch: 'feature/auth-jwt',
+      sourceBranch: 'main',
+      steps: [
+        {
+          type: 'MERGE',
+          targetBranch: 'feature/auth-jwt',
+          sourceBranch: 'main',
+        },
+      ],
+    });
+
+    expect(strategy.planSync('hotfix/1.0.1')).toEqual({
+      pendingAction: 'SYNC',
+      workType: 'hotfix',
+      workBranch: 'hotfix/1.0.1',
+      sourceBranch: 'main',
+      steps: [
+        {
+          type: 'MERGE',
+          targetBranch: 'hotfix/1.0.1',
+          sourceBranch: 'main',
+        },
+      ],
+    });
+
+    expect(() => strategy.planSync('main')).toThrowError(
+      expect.objectContaining({
+        code: 'BRANCH_TYPE_MISMATCH',
+      }),
+    );
+    expect(() => strategy.planSync('release/1.0.0')).toThrowError(
+      expect.objectContaining({
+        code: 'BRANCH_TYPE_MISMATCH',
+      }),
+    );
+  });
 });

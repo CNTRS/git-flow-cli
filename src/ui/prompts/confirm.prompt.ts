@@ -45,3 +45,33 @@ export async function confirmAbort(
     throw new UserCancelledError('Abort cancelled.');
   }
 }
+
+export async function confirmSync(
+  currentBranch: string | null,
+  options: { pull?: boolean; pullSource?: boolean },
+  interactive: boolean,
+  driver: PromptDriver = clackPromptDriver,
+): Promise<void> {
+  if (!interactive) {
+    return;
+  }
+
+  const branchLabel = currentBranch ?? 'current branch';
+  const extras: string[] = [];
+  if (options.pull) {
+    extras.push('pull remote work branch');
+  }
+  if (options.pullSource) {
+    extras.push('pull remote source branch');
+  }
+  const suffix = extras.length > 0 ? ` (${extras.join(' + ')})` : '';
+
+  const confirmed = await driver.confirm({
+    message: `Sync branch '${branchLabel}' with its strategy source branch${suffix}?`,
+    initialValue: true,
+  });
+
+  if (driver.isCancel(confirmed) || !confirmed) {
+    throw new UserCancelledError('Sync cancelled.');
+  }
+}

@@ -21,13 +21,14 @@ AI agents interacting with a repository managed by `gfc` should follow this dete
 2. **Inspect repository state:** `gfc status --json`
 3. **Initialize if needed:** If `initialized: false`, run `gfc init --strategy <trunk|gitflow|oneflow> --json` (and commit `.gfc.json`).
 4. **Start work branch:** `gfc feature start <name> --json` (or `hotfix start` / `release start`).
-5. **Implement & commit:** Edit files, run tests, and commit tracked changes (`start` and `finish` require a clean working tree).
-6. **Finish work branch:** `gfc feature finish --json`
-7. **Handle conflicts (`exitCode === 2`):**
+5. **Implement & commit:** Edit files, run tests, and commit tracked changes (`start`, `sync`, and `finish` require a clean working tree).
+6. **Sync if upstream advanced (optional):** `gfc sync --json` (pass `--pull` / `--pull-source` only when fetching from `origin` is explicitly requested).
+7. **Finish work branch:** `gfc feature finish --json`
+8. **Handle conflicts (`exitCode === 2`):**
    - Read `conflictedFiles` from the JSON response.
    - Edit files to resolve conflict markers and stage them with `git add <files>`.
    - Run `gfc continue --json` (repeat if a subsequent merge step, such as Gitflow's back-merge into `develop`, also conflicts).
-8. **Abort on unrecoverable state:** Run `gfc abort --json` to restore every branch and tag to its pre-flow snapshot SHA.
+9. **Abort on unrecoverable state:** Run `gfc abort --json` to restore every branch and tag to its pre-flow snapshot SHA.
 
 ## Hosted Machine-Readable Endpoints
 

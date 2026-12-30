@@ -28,6 +28,20 @@ export class GitAdapter implements GitPort {
     }
   }
 
+  private ensureValidRemoteName(remote: string): void {
+    if (
+      !remote ||
+      remote.startsWith('-') ||
+      remote.trim() !== remote ||
+      /\s/.test(remote)
+    ) {
+      throw new AppError(
+        'GIT_COMMAND_FAILED',
+        `Invalid remote name '${remote}'.`,
+      );
+    }
+  }
+
   private formatGitFailure(
     args: string[],
     stderr: string,
@@ -327,6 +341,111 @@ export class GitAdapter implements GitPort {
       currentBranch === branch
         ? ['reset', '--hard', sha]
         : ['branch', '-f', '--', branch, sha];
+    const result = await this.runGit(args);
+    if (result.exitCode !== 0) {
+      throw new AppError(
+        'GIT_COMMAND_FAILED',
+        this.formatGitFailure(args, result.stderr, result.stdout),
+      );
+    }
+  }
+
+  async isAncestor(
+    ancestorRef: string,
+    descendantRef: string,
+  ): Promise<boolean> {
+    await this.ensureValidBranchName(ancestorRef);
+    await this.ensureValidBranchName(descendantRef);
+    const args = ['merge-base', '--is-ancestor', ancestorRef, descendantRef];
+    const result = await this.runGit(args);
+    if (result.exitCode === 0) {
+      return true;
+    }
+    if (result.exitCode === 1) {
+      return false;
+    }
+    throw new AppError(
+      'GIT_COMMAND_FAILED',
+      this.formatGitFailure(args, result.stderr, result.stdout),
+    );
+  }
+
+  async remoteExists(remote: string): Promise<boolean> {
+    if (
+      !remote ||
+      remote.startsWith('-') ||
+      remote.trim() !== remote ||
+      /\s/.test(remote)
+    ) {
+      return false;
+    }
+    const result = await this.runGit(['remote', 'get-url', '--', remote]);
+    return result.exitCode === 0;
+  }
+
+  async remoteBranchExists(remote: string, branch: string): Promise<boolean> {
+    if (!(await this.remoteExists(remote))) {
+      return false;
+    }
+    if (!(await this.isValidBranchName(branch))) {
+      return false;
+    }
+    const result = await this.runGit([
+      'show-ref',
+      '--verify',
+      '--quiet',
+      `refs/remotes/${remote}/${branch}`,
+    ]);
+    return result.exitCode === 0;
+  }
+
+  async fetchRemote(remote: string): Promise<void> {
+    this.ensureValidRemoteName(remote);
+    const args = ['fetch', '--prune', '--', remote];
+    const result = await this.runGit(args);
+    if (result.exitCode !== 0) {
+      throw new AppError(
+        'GIT_COMMAND_FAILED',
+        this.formatGitFailure(args, result.stderr, result.stdout),
+      );
+    }
+  }
+
+  async pullBranchWithoutCheckout(
+    remote: string,
+    branch: string,
+  ): Promise<void> {
+    this.ensureValidRemoteName(remote);
+    await this.ensureValidBranchName(branch);
+
+    const currentBranch = await this.getCurrentBranch();
+    if (currentBranch === branch) {
+      await this.fetchRemote(remote);
+      const mergeArgs = [
+        'merge',
+        '--ff-only',
+        `refs/remotes/${remote}/${branch}`,
+      ];
+      const mergeResult = await this.runGit(mergeArgs);
+      if (mergeResult.exitCode !== 0) {
+        throw new AppError(
+          'GIT_COMMAND_FAILED',
+          this.formatGitFailure(
+            mergeArgs,
+            mergeResult.stderr,
+            mergeResult.stdout,
+          ),
+        );
+      }
+      return;
+    }
+
+    const args = [
+      'fetch',
+      '--',
+      remote,
+      `refs/heads/${branch}:refs/heads/${branch}`,
+    ];
     const result = await this.runGit(args);
     if (result.exitCode !== 0) {
       throw new AppError(
