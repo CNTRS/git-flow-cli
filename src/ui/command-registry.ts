@@ -7,6 +7,7 @@ import {
   InitResponseSchema,
   StartWorkResponseSchema,
   StatusResponseSchema,
+  SyncSuccessResponseSchema,
 } from '../application/responses.js';
 import { ERROR_CODES } from '../domain/errors.js';
 
@@ -122,6 +123,30 @@ export const COMMAND_SPECS: CommandSpec[] = [
     exitCodes: {
       '0': { status: 'SUCCESS', responseSchema: StatusResponseSchema },
       '1': standardErrorExit,
+    },
+  },
+  {
+    name: 'sync',
+    description: 'Sync the current work branch with its strategy source branch',
+    args: [],
+    flags: [
+      {
+        name: 'pull',
+        type: 'boolean',
+        description:
+          "Fetch 'origin' and merge remote changes for the current work branch before syncing",
+      },
+      {
+        name: 'pull-source',
+        type: 'boolean',
+        description:
+          "Fast-forward the local source branch from 'origin' without switching branches before syncing",
+      },
+    ],
+    exitCodes: {
+      '0': { status: 'SUCCESS', responseSchema: SyncSuccessResponseSchema },
+      '1': standardErrorExit,
+      '2': conflictExit,
     },
   },
   {

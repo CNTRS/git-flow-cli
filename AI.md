@@ -19,6 +19,7 @@
 | -------------------- | ----------- | -------------------------------------------------------------------------------------------------- | ------------- |
 | `gfc init`           | —           | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches` | `0`, `1`      |
 | `gfc status`         | —           | —                                                                                                  | `0`, `1`      |
+| `gfc sync`           | —           | `--pull`, `--pull-source`                                                                          | `0`, `1`, `2` |
 | `gfc continue`       | —           | —                                                                                                  | `0`, `1`, `2` |
 | `gfc abort`          | —           | —                                                                                                  | `0`, `1`      |
 | `gfc feature start`  | `<name>`    | —                                                                                                  | `0`, `1`      |

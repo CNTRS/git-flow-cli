@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'bun:test';
 import {
   confirmAbort,
   confirmFinish,
+  confirmSync,
 } from '../../../src/ui/prompts/confirm.prompt.js';
 import { resolveInitInput } from '../../../src/ui/prompts/init.prompt.js';
 import {
@@ -39,6 +40,14 @@ describe('interactive prompts', () => {
       ).resolves.toBeUndefined();
       await expect(
         confirmAbort('FEATURE_FINISH', 'feature/auth', false, driver),
+      ).resolves.toBeUndefined();
+      await expect(
+        confirmSync(
+          'feature/auth',
+          { pull: true, pullSource: true },
+          false,
+          driver,
+        ),
       ).resolves.toBeUndefined();
 
       expect(driver.intro).not.toHaveBeenCalled();
@@ -143,7 +152,7 @@ describe('interactive prompts', () => {
     });
   });
 
-  describe('confirmFinish and confirmAbort', () => {
+  describe('confirmFinish, confirmAbort, and confirmSync', () => {
     it('resolves when confirmed and throws UserCancelledError when declined or cancelled', async () => {
       const yesDriver = createMockDriver({
         confirm: vi.fn().mockResolvedValue(true),
@@ -153,6 +162,14 @@ describe('interactive prompts', () => {
       ).resolves.toBeUndefined();
       await expect(
         confirmAbort('HOTFIX_FINISH', 'hotfix/1.0.1', true, yesDriver),
+      ).resolves.toBeUndefined();
+      await expect(
+        confirmSync(
+          'feature/a',
+          { pull: true, pullSource: true },
+          true,
+          yesDriver,
+        ),
       ).resolves.toBeUndefined();
 
       const noDriver = createMockDriver({
@@ -164,12 +181,18 @@ describe('interactive prompts', () => {
       await expect(
         confirmAbort('HOTFIX_FINISH', 'hotfix/1.0.1', true, noDriver),
       ).rejects.toBeInstanceOf(UserCancelledError);
+      await expect(
+        confirmSync('feature/a', {}, true, noDriver),
+      ).rejects.toBeInstanceOf(UserCancelledError);
 
       const cancelDriver = createMockDriver({
         confirm: vi.fn().mockResolvedValue(CANCEL),
       });
       await expect(
         confirmFinish('feature', 'feature/a', true, cancelDriver),
+      ).rejects.toBeInstanceOf(UserCancelledError);
+      await expect(
+        confirmSync('feature/a', {}, true, cancelDriver),
       ).rejects.toBeInstanceOf(UserCancelledError);
     });
   });
