@@ -55,6 +55,7 @@ export class ContinueUseCase {
             pendingStateFile,
             conflictedFiles,
             currentStep.targetBranch,
+            currentStep.sourceBranch,
           );
         }
 
@@ -92,6 +93,7 @@ export class ContinueUseCase {
         pendingStateFile,
         result.conflictedFiles,
         result.conflictTargetBranch,
+        result.conflictSourceBranch,
       );
     }
 

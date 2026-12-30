@@ -131,5 +131,24 @@ describe('formatText', () => {
     });
     expect(error).toContain('✖ Error [BRANCH_TYPE_MISMATCH]');
     expect(error).toContain('Next: gfc feature finish --json');
+
+    const sync = formatText({
+      status: 'SUCCESS',
+      exitCode: 0,
+      action: 'SYNC',
+      strategy: 'gitflow',
+      workType: 'release',
+      sourceBranch: 'main',
+      currentBranch: 'release/1.2.0',
+      pulledCurrentBranch: false,
+      pulledSourceBranch: true,
+      upToDate: false,
+      message: "Synced 'release/1.2.0' with changes from 'main'.",
+    });
+    expect(sync).toContain(
+      "✔ Synced 'release/1.2.0' with changes from 'main'.",
+    );
+    expect(sync).toContain('Current branch: release/1.2.0');
+    expect(sync).toContain('Source branch: main');
   });
 });

@@ -16,6 +16,7 @@ export type StepRunnerResult =
       statePath: string;
       conflictedFiles: string[];
       conflictTargetBranch: string;
+      conflictSourceBranch?: string;
     };
 
 export class StepRunner {
@@ -35,23 +36,37 @@ export class StepRunner {
       }
 
       if (step.type === 'MERGE') {
-        await this.git.checkout(step.targetBranch);
-        const mergeResult = await this.git.mergeNoFf(initialState.workBranch);
+        const currentBranch = await this.git.getCurrentBranch();
+        if (currentBranch !== step.targetBranch) {
+          await this.git.checkout(step.targetBranch);
+        }
 
-        if (mergeResult.status === 'CONFLICT') {
-          const updatedState: FlowState = {
-            ...initialState,
-            completedSteps,
-            remainingSteps,
-          };
-          const statePath = await this.stateRepo.save(updatedState);
-          return {
-            status: 'CONFLICT',
-            state: updatedState,
-            statePath,
-            conflictedFiles: mergeResult.conflictedFiles,
-            conflictTargetBranch: step.targetBranch,
-          };
+        const sourceRef = step.sourceBranch ?? initialState.workBranch;
+        const alreadyAncestor =
+          step.sourceBranch !== undefined &&
+          (await this.git.isAncestor(sourceRef, step.targetBranch));
+
+        if (!alreadyAncestor) {
+          const mergeResult = await this.git.mergeNoFf(sourceRef);
+
+          if (mergeResult.status === 'CONFLICT') {
+            const updatedState: FlowState = {
+              ...initialState,
+              completedSteps,
+              remainingSteps,
+            };
+            const statePath = await this.stateRepo.save(updatedState);
+            return {
+              status: 'CONFLICT',
+              state: updatedState,
+              statePath,
+              conflictedFiles: mergeResult.conflictedFiles,
+              conflictTargetBranch: step.targetBranch,
+              ...(step.sourceBranch
+                ? { conflictSourceBranch: step.sourceBranch }
+                : {}),
+            };
+          }
         }
       } else if (step.type === 'CREATE_TAG') {
         await this.git.createTag(step.tagName);

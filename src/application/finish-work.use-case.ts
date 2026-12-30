@@ -105,6 +105,7 @@ export class FinishWorkUseCase {
         pendingStateFile,
         result.conflictedFiles,
         result.conflictTargetBranch,
+        result.conflictSourceBranch,
       );
     }
 

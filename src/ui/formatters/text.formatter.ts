@@ -69,6 +69,17 @@ export function formatText(response: CliResponse): string {
     return lines.join('\n');
   }
 
+  if (response.action === 'SYNC') {
+    const lines = [
+      `✔ ${response.message}`,
+      `  Current branch: ${response.currentBranch}`,
+    ];
+    if (response.sourceBranch) {
+      lines.push(`  Source branch: ${response.sourceBranch}`);
+    }
+    return lines.join('\n');
+  }
+
   if (
     response.action === 'FEATURE_FINISH' ||
     response.action === 'HOTFIX_FINISH' ||

@@ -21,7 +21,12 @@ export function buildConflictResponse(
   pendingStateFile: string,
   conflictedFiles: string[],
   conflictTargetBranch: string,
+  conflictSourceBranch?: string,
 ): ConflictResponse {
+  const detail = conflictSourceBranch
+    ? `syncing '${conflictSourceBranch}' into '${conflictTargetBranch}'`
+    : `merging into '${conflictTargetBranch}'`;
+
   return {
     status: 'CONFLICT',
     exitCode: 2,
@@ -30,7 +35,7 @@ export function buildConflictResponse(
     conflictedFiles,
     completedSteps: state.completedSteps.map(formatFlowStep),
     remainingSteps: state.remainingSteps.map(formatFlowStep),
-    message: `Merge conflicts detected while merging into '${conflictTargetBranch}'. Resolve conflicts, stage files, and run 'gfc continue --json'.`,
+    message: `Merge conflicts detected while ${detail}. Resolve conflicts, stage files, and run 'gfc continue --json'.`,
     recommendedAction: 'gfc continue --json',
   };
 }
@@ -38,6 +43,20 @@ export function buildConflictResponse(
 export function buildFinishSuccessResponse(
   result: Extract<StepRunnerResult, { status: 'SUCCESS' }>,
 ): FinishSuccessResponse {
+  if (result.state.pendingAction === 'SYNC') {
+    const sourceLabel = result.state.sourceBranch ?? 'source branch';
+    return {
+      status: 'SUCCESS',
+      exitCode: 0,
+      action: 'SYNC',
+      currentBranch: result.currentBranch,
+      ...(result.state.sourceBranch
+        ? { sourceBranch: result.state.sourceBranch }
+        : {}),
+      message: `Synced '${result.currentBranch}' with changes from '${sourceLabel}'.`,
+    };
+  }
+
   const parts = [
     `Merged '${result.state.workBranch}' into '${result.currentBranch}'`,
   ];
