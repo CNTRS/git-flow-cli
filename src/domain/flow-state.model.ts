@@ -5,6 +5,7 @@ export const PendingActionSchema = z.enum([
   'FEATURE_FINISH',
   'HOTFIX_FINISH',
   'RELEASE_FINISH',
+  'SYNC',
 ]);
 export type PendingAction = z.infer<typeof PendingActionSchema>;
 
@@ -15,6 +16,7 @@ export const FlowStepSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('MERGE'),
     targetBranch: z.string().min(1),
+    sourceBranch: z.string().min(1).optional(),
   }),
   z.strictObject({
     type: z.literal('CREATE_TAG'),
@@ -33,6 +35,7 @@ export const FlowStateSchema = z.strictObject({
   strategy: StrategyTypeSchema,
   workBranch: z.string().min(1),
   originalBranch: z.string().min(1),
+  sourceBranch: z.string().min(1).optional(),
   operation: FlowOperationSchema.default('MERGE'),
   tagName: z.string().min(1).optional(),
   snapshots: z.record(z.string().min(1), z.string().min(1)),
@@ -45,7 +48,9 @@ export type FlowStateInput = z.input<typeof FlowStateSchema>;
 export function formatFlowStep(step: FlowStep): string {
   switch (step.type) {
     case 'MERGE':
-      return `MERGE:${step.targetBranch}`;
+      return step.sourceBranch
+        ? `MERGE:${step.sourceBranch}->${step.targetBranch}`
+        : `MERGE:${step.targetBranch}`;
     case 'CREATE_TAG':
       return `CREATE_TAG:${step.tagName}`;
     case 'DELETE_LOCAL_BRANCH':

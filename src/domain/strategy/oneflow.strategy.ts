@@ -6,6 +6,7 @@ import type {
   FinishPlan,
   GitStrategy,
   StartPlan,
+  SyncPlan,
 } from './git-strategy.interface.js';
 
 export class OneflowStrategy implements GitStrategy {
@@ -101,6 +102,31 @@ export class OneflowStrategy implements GitStrategy {
       finalBranch: this.config.mainBranch,
       tagName,
       steps,
+    };
+  }
+
+  planSync(currentBranch: string): SyncPlan {
+    const workType = this.detectWorkType(currentBranch);
+    if (!workType) {
+      throw new AppError(
+        'BRANCH_TYPE_MISMATCH',
+        `Current branch '${currentBranch}' is not an active work branch for strategy 'oneflow'.`,
+      );
+    }
+
+    const sourceBranch = this.config.mainBranch;
+    return {
+      pendingAction: 'SYNC',
+      workType,
+      workBranch: currentBranch,
+      sourceBranch,
+      steps: [
+        {
+          type: 'MERGE',
+          targetBranch: currentBranch,
+          sourceBranch,
+        },
+      ],
     };
   }
 }

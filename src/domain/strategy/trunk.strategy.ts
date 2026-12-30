@@ -6,6 +6,7 @@ import type {
   FinishPlan,
   GitStrategy,
   StartPlan,
+  SyncPlan,
 } from './git-strategy.interface.js';
 
 export class TrunkStrategy implements GitStrategy {
@@ -83,6 +84,31 @@ export class TrunkStrategy implements GitStrategy {
       targetBranches: [this.config.mainBranch],
       finalBranch: this.config.mainBranch,
       steps,
+    };
+  }
+
+  planSync(currentBranch: string): SyncPlan {
+    const workType = this.detectWorkType(currentBranch);
+    if (!workType) {
+      throw new AppError(
+        'BRANCH_TYPE_MISMATCH',
+        `Current branch '${currentBranch}' is not an active work branch for strategy 'trunk'.`,
+      );
+    }
+
+    const sourceBranch = this.config.mainBranch;
+    return {
+      pendingAction: 'SYNC',
+      workType,
+      workBranch: currentBranch,
+      sourceBranch,
+      steps: [
+        {
+          type: 'MERGE',
+          targetBranch: currentBranch,
+          sourceBranch,
+        },
+      ],
     };
   }
 }

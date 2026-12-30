@@ -100,4 +100,56 @@ describe('OneflowStrategy', () => {
       }),
     );
   });
+
+  it('plans sync from main for feature, release, and hotfix branches', () => {
+    const strategy = new OneflowStrategy(baseConfig);
+
+    expect(strategy.planSync('feature/ui')).toEqual({
+      pendingAction: 'SYNC',
+      workType: 'feature',
+      workBranch: 'feature/ui',
+      sourceBranch: 'main',
+      steps: [
+        {
+          type: 'MERGE',
+          targetBranch: 'feature/ui',
+          sourceBranch: 'main',
+        },
+      ],
+    });
+
+    expect(strategy.planSync('release/1.0.0')).toEqual({
+      pendingAction: 'SYNC',
+      workType: 'release',
+      workBranch: 'release/1.0.0',
+      sourceBranch: 'main',
+      steps: [
+        {
+          type: 'MERGE',
+          targetBranch: 'release/1.0.0',
+          sourceBranch: 'main',
+        },
+      ],
+    });
+
+    expect(strategy.planSync('hotfix/1.0.1')).toEqual({
+      pendingAction: 'SYNC',
+      workType: 'hotfix',
+      workBranch: 'hotfix/1.0.1',
+      sourceBranch: 'main',
+      steps: [
+        {
+          type: 'MERGE',
+          targetBranch: 'hotfix/1.0.1',
+          sourceBranch: 'main',
+        },
+      ],
+    });
+
+    expect(() => strategy.planSync('main')).toThrowError(
+      expect.objectContaining({
+        code: 'BRANCH_TYPE_MISMATCH',
+      }),
+    );
+  });
 });
