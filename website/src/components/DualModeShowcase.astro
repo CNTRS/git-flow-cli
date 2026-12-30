@@ -2,9 +2,9 @@
 const scenarios = [
   {
     id: 'init',
-    label: '1. Initialize Strategy',
+    label: 'Init',
     exitBadge: 'exitCode: 0',
-    exitTone: 'success',
+    exitTone: 'neutral',
     humanCmd: 'gfc init',
     humanOutput: `┌  gfc init
 │
@@ -35,9 +35,9 @@ const scenarios = [
   },
   {
     id: 'feature',
-    label: '2. Start & Finish Feature',
+    label: 'Feature flow',
     exitBadge: 'exitCode: 0',
-    exitTone: 'success',
+    exitTone: 'neutral',
     humanCmd: 'gfc feature start auth-jwt && ... && gfc feature finish',
     humanOutput: `$ gfc feature start auth-jwt
 ✔ Created and switched to branch 'feature/auth-jwt' from 'develop'.
@@ -60,7 +60,7 @@ $ gfc feature finish
   },
   {
     id: 'conflict',
-    label: '3. Multi-Step Conflict & Resume',
+    label: 'Conflict & resume',
     exitBadge: 'exitCode: 2 (CONFLICT)',
     exitTone: 'conflict',
     humanCmd: 'gfc hotfix finish',
@@ -93,9 +93,9 @@ $ gfc continue
   },
   {
     id: 'abort',
-    label: '4. Atomic Snapshot Rollback',
+    label: 'Abort rollback',
     exitBadge: 'exitCode: 0',
-    exitTone: 'success',
+    exitTone: 'neutral',
     humanCmd: 'gfc abort',
     humanOutput: `✔ Aborted 'HOTFIX_FINISH' and restored repository to its previous state.
   Restored branches: main, develop
@@ -118,14 +118,17 @@ $ gfc continue
 
 <div class="showcase" data-view="split">
   <div class="showcase-toolbar">
-    <div class="scenario-tabs" role="tablist" aria-label="CLI workflow scenarios">
+    <div class="tab-list scenario-tabs" role="tablist" aria-label="CLI workflow scenarios">
       {
         scenarios.map((scenario, idx) => (
           <button
             type="button"
             role="tab"
-            class:list={['scenario-tab', { active: idx === 0 }]}
+            id={`scenario-tab-${scenario.id}`}
+            aria-controls={`scenario-panel-${scenario.id}`}
+            class:list={['tab-btn', { active: idx === 0 }]}
             aria-selected={idx === 0 ? 'true' : 'false'}
+            tabindex={idx === 0 ? 0 : -1}
             data-scenario-btn={scenario.id}
           >
             {scenario.label}
@@ -135,185 +138,255 @@ $ gfc continue
     </div>
 
     <div class="view-toggle" role="group" aria-label="Terminal view mode">
-      <button type="button" class="view-btn active" data-view-btn="split">
-        Split View
+      <button type="button" class="view-btn active" aria-pressed="true" data-view-btn="split">
+        Split
       </button>
-      <button type="button" class="view-btn" data-view-btn="human">
+      <button type="button" class="view-btn" aria-pressed="false" data-view-btn="human">
         Human TUI
       </button>
-      <button type="button" class="view-btn" data-view-btn="agent">
-        AI Agent (--json)
+      <button type="button" class="view-btn" aria-pressed="false" data-view-btn="agent">
+        Agent (--json)
       </button>
     </div>
   </div>
 
-  {
-    scenarios.map((scenario, idx) => (
-      <div
-        class:list={['scenario-panel', { active: idx === 0 }]}
-        data-scenario-panel={scenario.id}
-      >
-        <div class="terminals-grid">
-          <div class="terminal-pane pane-human">
-            <div class="terminal-header">
-              <div class="terminal-title">
-                <span class="dot dot-emerald" />
-                <span>Human Mode (TTY / @clack/prompts)</span>
+  <div class="scenario-panels">
+    {
+      scenarios.map((scenario, idx) => (
+        <div
+          id={`scenario-panel-${scenario.id}`}
+          role="tabpanel"
+          aria-labelledby={`scenario-tab-${scenario.id}`}
+          class:list={['scenario-panel', { active: idx === 0 }]}
+          data-scenario-panel={scenario.id}
+          aria-hidden={idx === 0 ? undefined : 'true'}
+          inert={idx === 0 ? undefined : true}
+        >
+          <div class="terminals-grid">
+            <div class="terminal-pane pane-human">
+              <div class="terminal-header">
+                <span class="terminal-title">Human mode (TTY)</span>
               </div>
-              <code class="terminal-subcmd">$ {scenario.humanCmd}</code>
+              <div class="terminal-cmd-bar">
+                <code>$ {scenario.humanCmd}</code>
+              </div>
+              <pre class="terminal-body"><code>{scenario.humanOutput}</code></pre>
             </div>
-            <pre class="terminal-body"><code>{scenario.humanOutput}</code></pre>
-          </div>
 
-          <div class="terminal-pane pane-agent">
-            <div class="terminal-header">
-              <div class="terminal-title">
-                <span class="dot dot-cyan" />
-                <span>AI Agent Mode (stdout JSON)</span>
+            <div class="terminal-pane pane-agent">
+              <div class="terminal-header">
+                <span class="terminal-title">AI agent mode (--json)</span>
+                {scenario.exitTone === 'conflict' ? (
+                  <span class="status-badge conflict">{scenario.exitBadge}</span>
+                ) : (
+                  <code class="exit-meta">{scenario.exitBadge}</code>
+                )}
               </div>
-              <span class:list={['exit-pill', scenario.exitTone]}>
-                {scenario.exitBadge}
-              </span>
+              <div class="terminal-cmd-bar">
+                <code>$ {scenario.agentCmd}</code>
+              </div>
+              <pre class="terminal-body"><code>{scenario.agentOutput}</code></pre>
             </div>
-            <div class="agent-cmd-bar">
-              <code>$ {scenario.agentCmd}</code>
-            </div>
-            <pre class="terminal-body json-body"><code>{scenario.agentOutput}</code></pre>
           </div>
         </div>
-      </div>
-    ))
-  }
+      ))
+    }
+  </div>
 </div>
 
 <script>
   const showcase = document.querySelector<HTMLElement>('.showcase');
   if (showcase) {
-    const scenarioButtons =
-      showcase.querySelectorAll<HTMLButtonElement>('[data-scenario-btn]');
-    const scenarioPanels =
-      showcase.querySelectorAll<HTMLElement>('[data-scenario-panel]');
-    const viewButtons =
-      showcase.querySelectorAll<HTMLButtonElement>('[data-view-btn]');
+    const scenarioButtons = Array.from(
+      showcase.querySelectorAll<HTMLButtonElement>('[data-scenario-btn]')
+    );
+    const scenarioPanels = Array.from(
+      showcase.querySelectorAll<HTMLElement>('[data-scenario-panel]')
+    );
+    const viewButtons = Array.from(
+      showcase.querySelectorAll<HTMLButtonElement>('[data-view-btn]')
+    );
 
-    for (const btn of scenarioButtons) {
+    const validScenarios = new Set(scenarioButtons.map((b) => b.dataset.scenarioBtn ?? ''));
+    const validViews = new Set(viewButtons.map((b) => b.dataset.viewBtn ?? ''));
+
+    let currentScenario = scenarioButtons[0]?.dataset.scenarioBtn ?? 'init';
+    let currentView = showcase.dataset.view ?? 'split';
+
+    const setScenario = (id: string) => {
+      if (!validScenarios.has(id)) return;
+      currentScenario = id;
+      for (const b of scenarioButtons) {
+        const isMatch = b.dataset.scenarioBtn === id;
+        b.classList.toggle('active', isMatch);
+        b.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        b.tabIndex = isMatch ? 0 : -1;
+      }
+      for (const panel of scenarioPanels) {
+        const isMatch = panel.dataset.scenarioPanel === id;
+        panel.classList.toggle('active', isMatch);
+        if (isMatch) {
+          panel.removeAttribute('aria-hidden');
+          panel.removeAttribute('inert');
+        } else {
+          panel.setAttribute('aria-hidden', 'true');
+          panel.setAttribute('inert', '');
+        }
+      }
+    };
+
+    const setView = (view: string) => {
+      if (!validViews.has(view)) return;
+      currentView = view;
+      showcase.dataset.view = view;
+      for (const b of viewButtons) {
+        const isMatch = b.dataset.viewBtn === view;
+        b.classList.toggle('active', isMatch);
+        b.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+      }
+    };
+
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const urlScenario = params.get('scenario');
+      const urlView = params.get('view');
+      setScenario(urlScenario && validScenarios.has(urlScenario) ? urlScenario : 'init');
+      setView(urlView && validViews.has(urlView) ? urlView : 'split');
+    };
+
+    const pushUrlState = (updates: { scenario?: string; view?: string }) => {
+      const url = new URL(window.location.href);
+      if (updates.scenario !== undefined) {
+        url.searchParams.set('scenario', updates.scenario);
+      }
+      if (updates.view !== undefined) {
+        url.searchParams.set('view', updates.view);
+      }
+      window.history.pushState(null, '', url);
+    };
+
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+
+    for (const [idx, btn] of scenarioButtons.entries()) {
       btn.addEventListener('click', () => {
         const target = btn.dataset.scenarioBtn;
-        for (const b of scenarioButtons) {
-          const isMatch = b.dataset.scenarioBtn === target;
-          b.classList.toggle('active', isMatch);
-          b.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        if (!target || target === currentScenario) return;
+        setScenario(target);
+        pushUrlState({ scenario: target });
+      });
+
+      btn.addEventListener('keydown', (event) => {
+        let nextIdx = -1;
+        if (event.key === 'ArrowRight') {
+          nextIdx = (idx + 1) % scenarioButtons.length;
+        } else if (event.key === 'ArrowLeft') {
+          nextIdx = (idx - 1 + scenarioButtons.length) % scenarioButtons.length;
+        } else if (event.key === 'Home') {
+          nextIdx = 0;
+        } else if (event.key === 'End') {
+          nextIdx = scenarioButtons.length - 1;
         }
-        for (const panel of scenarioPanels) {
-          panel.classList.toggle('active', panel.dataset.scenarioPanel === target);
+
+        if (nextIdx >= 0) {
+          event.preventDefault();
+          const nextBtn = scenarioButtons[nextIdx];
+          const target = nextBtn?.dataset.scenarioBtn;
+          if (!nextBtn || !target) return;
+          nextBtn.focus();
+          if (target !== currentScenario) {
+            setScenario(target);
+            pushUrlState({ scenario: target });
+          }
         }
       });
     }
 
     for (const btn of viewButtons) {
       btn.addEventListener('click', () => {
-        const view = btn.dataset.viewBtn ?? 'split';
-        showcase.dataset.view = view;
-        for (const b of viewButtons) {
-          b.classList.toggle('active', b === btn);
-        }
+        const view = btn.dataset.viewBtn;
+        if (!view || view === currentView) return;
+        setView(view);
+        pushUrlState({ view });
       });
     }
   }
 </script>
 
 <style>
-  .showcase {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: 1rem;
-    padding: 1.15rem;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
-  }
-
   .showcase-toolbar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: 0.85rem;
-    padding-bottom: 1rem;
-    margin-bottom: 1rem;
-    border-bottom: 1px solid var(--border-subtle);
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
   }
 
   .scenario-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-  }
-
-  .scenario-tab {
-    font-family: var(--font-sans);
-    font-size: 0.83rem;
-    font-weight: 600;
-    padding: 0.45rem 0.8rem;
-    border-radius: 0.5rem;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-
-  .scenario-tab:hover {
-    color: var(--text-primary);
-    background: var(--bg-elevated);
-  }
-
-  .scenario-tab.active {
-    color: var(--accent-emerald-bright);
-    background: var(--accent-emerald-dim);
-    border-color: rgba(16, 185, 129, 0.32);
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .view-toggle {
     display: inline-flex;
-    background: var(--bg-terminal);
+    flex-shrink: 0;
+    gap: var(--space-1);
+    background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    border-radius: 0.55rem;
-    padding: 0.2rem;
+    border-radius: var(--radius-md);
+    padding: var(--space-1);
   }
 
   .view-btn {
     font-family: var(--font-mono);
-    font-size: 0.74rem;
-    font-weight: 600;
-    padding: 0.35rem 0.65rem;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    padding: var(--space-1) var(--space-2);
     border: none;
-    border-radius: 0.4rem;
+    border-radius: var(--radius-sm);
     background: transparent;
-    color: var(--text-muted);
+    color: var(--text-secondary);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
   }
 
   .view-btn.active {
-    background: var(--bg-elevated);
+    background-color: var(--bg-elevated);
     color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  @media (hover: hover) {
+    .view-btn:hover {
+      color: var(--text-primary);
+    }
+  }
+
+  .scenario-panels {
+    display: grid;
   }
 
   .scenario-panel {
-    display: none;
+    grid-area: 1 / 1;
+    min-width: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .scenario-panel.active {
-    display: block;
+    visibility: visible;
+    pointer-events: auto;
   }
 
   .terminals-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
+    gap: var(--space-4);
   }
 
   .showcase[data-view='human'] .terminals-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .showcase[data-view='human'] .pane-agent {
@@ -321,7 +394,7 @@ $ gfc continue
   }
 
   .showcase[data-view='agent'] .terminals-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .showcase[data-view='agent'] .pane-human {
@@ -329,9 +402,10 @@ $ gfc continue
   }
 
   .terminal-pane {
-    background: var(--bg-terminal);
+    min-width: 0;
+    background-color: var(--bg-code);
     border: 1px solid var(--border-subtle);
-    border-radius: 0.75rem;
+    border-radius: var(--radius-md);
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -339,88 +413,65 @@ $ gfc continue
 
   .terminal-header {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.65rem 0.95rem;
-    background: rgba(17, 26, 41, 0.7);
+    gap: var(--space-2);
+    min-height: 2.5rem;
+    padding: var(--space-2) var(--space-4);
+    background-color: var(--bg-surface);
     border-bottom: 1px solid var(--border-subtle);
-    font-size: 0.78rem;
+    font-size: var(--text-xs);
   }
 
   .terminal-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
     font-weight: 600;
     color: var(--text-secondary);
   }
 
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-  }
-
-  .dot-emerald {
-    background: var(--accent-emerald);
-  }
-
-  .dot-cyan {
-    background: var(--accent-cyan);
-  }
-
-  .terminal-subcmd {
-    font-size: 0.74rem;
+  .exit-meta {
+    font-size: var(--text-xs);
     color: var(--text-muted);
   }
 
-  .agent-cmd-bar {
-    padding: 0.5rem 0.95rem;
-    border-bottom: 1px solid rgba(28, 40, 60, 0.6);
-    font-size: 0.78rem;
-    color: var(--accent-cyan);
-    background: rgba(12, 18, 29, 0.6);
-  }
-
-  .exit-pill {
+  .status-badge.conflict {
     font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-size: var(--text-xs);
     font-weight: 600;
-    padding: 0.14rem 0.5rem;
-    border-radius: 999px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--status-warn-text);
+    background-color: var(--status-warn-bg);
+    border: 1px solid var(--status-warn-border);
   }
 
-  .exit-pill.success {
-    color: var(--accent-emerald-bright);
-    background: var(--accent-emerald-dim);
-    border: 1px solid rgba(16, 185, 129, 0.3);
-  }
-
-  .exit-pill.conflict {
-    color: #fbbf24;
-    background: var(--accent-amber-dim);
-    border: 1px solid rgba(245, 158, 11, 0.35);
+  .terminal-cmd-bar {
+    padding: var(--space-2) var(--space-4);
+    min-height: 2.25rem;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--border-subtle);
+    background-color: var(--bg-code);
+    font-size: var(--text-xs);
+    color: var(--text-secondary);
+    overflow-x: auto;
+    scrollbar-width: thin;
+    white-space: nowrap;
   }
 
   .terminal-body {
     margin: 0;
-    padding: 1rem;
-    font-size: 0.8rem;
+    padding: var(--space-4);
+    font-size: var(--text-xs);
     line-height: 1.55;
-    color: #cbd5e1;
+    color: var(--text-primary);
     overflow-x: auto;
+    scrollbar-width: thin;
     flex: 1;
-  }
-
-  .json-body {
-    color: #bae6fd;
   }
 
   @media (max-width: 860px) {
     .terminals-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

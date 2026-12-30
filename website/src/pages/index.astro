@@ -12,19 +12,29 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>gfc — Git Branch Strategy CLI for Humans & AI Agents</title>
+    <title>gfc — Git branching CLI for humans and AI agents</title>
     <meta
       name="description"
       content="Local-first CLI tool for Git branch strategy management (Trunk-Based, Gitflow, Oneflow) with an interactive TUI for humans and a deterministic JSON API for AI agents."
     />
     <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
     <link rel="alternate" type="text/plain" title="LLM Index" href={`${base}/llms.txt`} />
+    <script is:inline>
+      (() => {
+        const storedTheme =
+          typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+        const theme =
+          storedTheme ||
+          (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+      })();
+    </script>
   </head>
   <body>
     <header class="site-header">
       <div class="container header-inner">
         <a href={`${base}/`} class="brand">
-          <img src={`${base}/favicon.svg`} alt="" width="28" height="28" />
+          <img src={`${base}/favicon.svg`} alt="" width="24" height="24" />
           <span>gfc</span>
           <span class="brand-version">v0.1.0</span>
         </a>
@@ -40,8 +50,51 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
             target="_blank"
             rel="noopener noreferrer"
           >
-            GitHub
+            GitHub ↗
           </a>
+          <button
+            type="button"
+            class="theme-toggle"
+            data-theme-toggle
+            aria-label="Switch color theme"
+          >
+            <svg
+              class="icon-sun"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2"></path>
+              <path d="M12 20v2"></path>
+              <path d="m4.93 4.93 1.41 1.41"></path>
+              <path d="m17.66 17.66 1.41 1.41"></path>
+              <path d="M2 12h2"></path>
+              <path d="M20 12h2"></path>
+              <path d="m6.34 17.66-1.41 1.41"></path>
+              <path d="m19.07 4.93-1.41 1.41"></path>
+            </svg>
+            <svg
+              class="icon-moon"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </button>
         </nav>
       </div>
     </header>
@@ -49,29 +102,21 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <main>
       <section class="hero">
         <div class="container">
-          <div class="eyebrow">
-            <span class="eyebrow-dot" aria-hidden="true"></span>
-            <span>Local-First · Trunk · Gitflow · Oneflow</span>
-          </div>
-
-          <h1>
-            Semantic Git branching for <span class="hero-gradient">Humans and AI Agents</span>
-          </h1>
+          <h1>Git branching CLI for humans and AI agents</h1>
 
           <p class="hero-subtitle">
-            <code>gfc</code> replaces fragile multi-step Git sequences with a deterministic
-            branch strategy engine: an interactive TUI in your terminal, and a strict
-            <code>--json</code> state machine with atomic conflict recovery for AI coding agents.
+            Run Trunk-Based, Gitflow, and Oneflow locally. Interactive prompts in a terminal,
+            deterministic <code>--json</code> output and atomic conflict recovery for AI agents.
           </p>
 
           <InstallCommand />
 
           <div class="hero-actions">
             <a href={`${base}/docs/getting-started/`} class="btn btn-primary">
-              Get Started →
+              Get started
             </a>
             <a href={`${base}/docs/ai-agents/overview/`} class="btn btn-secondary">
-              AI Agent Contract
+              AI agent contract
             </a>
           </div>
         </div>
@@ -80,13 +125,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       <section class="section" id="dual-ux">
         <div class="container">
           <div class="section-header">
-            <div class="section-kicker">Dual UX Architecture</div>
-            <h2>One Engine. Two First-Class Interfaces.</h2>
+            <h2>Interactive terminal and JSON output</h2>
             <p>
-              In an interactive TTY, <code>gfc</code> guides developers with
-              <code>@clack/prompts</code>. Pass <code>--json</code> (or run in CI / agent
-              subprocesses) and <code>stdout</code> emits strictly valid JSON with deterministic
-              exit codes (<code>0</code>, <code>1</code>, <code>2</code>).
+              In an interactive TTY, <code>gfc</code> prompts developers with{' '}
+              <code>@clack/prompts</code>. Pass <code>--json</code> (or run inside CI and agent
+              subprocesses) and <code>stdout</code> emits valid JSON with exit codes{' '}
+              <code>0</code>, <code>1</code>, or <code>2</code>.
             </p>
           </div>
 
@@ -97,47 +141,43 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       <section class="section" id="pillars">
         <div class="container">
           <div class="section-header">
-            <div class="section-kicker">Safety Guarantees</div>
-            <h2>Engineered for Predictable Version Control</h2>
+            <h2>Local-first safety guarantees</h2>
             <p>
-              AI agents should never hang on interactive prompts, push unreviewed commits, or leave
-              half-merged branches behind when conflicts happen.
+              Keep agents from hanging on prompts, pushing unreviewed commits, or leaving
+              half-merged branches behind after a conflict.
             </p>
           </div>
 
           <div class="pillars-grid">
-            <article class="card">
-              <span class="card-badge">Local-First</span>
-              <h3>Zero Surprise Network I/O</h3>
+            <article class="pillar-item">
+              <h3>No implicit network calls</h3>
               <p>
-                <code>gfc</code> never runs implicit <code>fetch</code>, <code>pull</code>, or <code>push</code>. 
-                Every branch transition happens locally and deterministically.
+                <code>gfc</code> never runs implicit <code>fetch</code>, <code>pull</code>, or{' '}
+                <code>push</code>. Every branch transition happens locally and deterministically.
               </p>
             </article>
 
-            <article class="card">
-              <span class="card-badge">exitCode: 2</span>
-              <h3>Atomic continue / abort</h3>
+            <article class="pillar-item">
+              <h3>Atomic continue and abort</h3>
               <p>
-                On merge conflicts, state and pre-merge branch SHA snapshots are persisted atomically
-                via <code>git rev-parse --git-path gfc-state</code> (full <code>git worktree</code> support).
+                On merge conflicts, state and pre-merge branch SHA snapshots are persisted
+                atomically via <code>git rev-parse --git-path gfc-state</code>, with full{' '}
+                <code>git worktree</code> support.
               </p>
             </article>
 
-            <article class="card">
-              <span class="card-badge">Zod v4</span>
-              <h3>Anti-Drift JSON Schemas</h3>
+            <article class="pillar-item">
+              <h3>Live JSON Schemas</h3>
               <p>
                 <code>gfc --describe</code> serializes live JSON Schemas directly from the CLI's
-                Zod response models — documentation and runtime contracts cannot diverge.
+                Zod v4 response models. Documentation and runtime contracts cannot diverge.
               </p>
             </article>
 
-            <article class="card">
-              <span class="card-badge">Hardened Git</span>
-              <h3>Injection-Safe Subprocesses</h3>
+            <article class="pillar-item">
+              <h3>Injection-safe Git calls</h3>
               <p>
-                Every Git call uses argument arrays without a shell, <code>--</code> path/ref
+                Every Git call uses argument arrays without a shell, <code>--</code> path and ref
                 separators, and upfront <code>git check-ref-format --branch</code> validation.
               </p>
             </article>
@@ -148,12 +188,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       <section class="section" id="strategies">
         <div class="container">
           <div class="section-header">
-            <div class="section-kicker">Declarative Step Runner</div>
-            <h2>Three Strategies, One Composable Pipeline</h2>
+            <h2>Three strategies, one step runner</h2>
             <p>
               Strategies validate your repository state and emit an ordered plan of atomic steps.
-              Switching team workflows only changes <code>.gfc.json</code> — never your muscle memory
-              or agent prompts.
+              Switching team workflows only changes <code>.gfc.json</code>, not your commands or
+              agent prompts.
             </p>
           </div>
 
@@ -164,65 +203,58 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       <section class="section" id="agents">
         <div class="container">
           <div class="section-header">
-            <div class="section-kicker">Agentic Discovery</div>
-            <h2>Progressive Disclosure for AI Coding Agents</h2>
-            <p>
-              Minimize token overhead with three complementary discovery layers backed by a single
-              command registry.
-            </p>
+            <h2>AI agent discovery</h2>
+            <p>Three progressive disclosure layers backed by a single command registry.</p>
           </div>
 
           <div class="agent-grid">
-            <div class="agent-card">
+            <article class="agent-card">
               <div>
-                <span class="agent-layer-num">Layer 1 · Dynamic Schema</span>
-                <h3>Live <code>--describe</code> Introspection</h3>
+                <h3>1. Live <code>--describe</code> schema</h3>
                 <p>
-                  Single command returning all 10 commands, global flags, 14 closed
-                  <code>errorCode</code> values, and full JSON Schemas per exit code.
+                  Single command returning all 10 commands, global flags, 14 closed{' '}
+                  <code>errorCode</code> values, and JSON Schemas per exit code.
                 </p>
               </div>
-              <div>
+              <div class="agent-card-footer">
                 <code class="cmd">$ gfc --describe</code>
                 <a href={`${base}/schema.json`} class="agent-link">
-                  Inspect live schema.json →
+                  Inspect schema.json
                 </a>
               </div>
-            </div>
+            </article>
 
-            <div class="agent-card">
+            <article class="agent-card">
               <div>
-                <span class="agent-layer-num">Layer 2 · Zero-Frontmatter Markdown</span>
-                <h3>Compact <code>AI.md</code> Reference</h3>
+                <h3>2. Compact <code>AI.md</code> reference</h3>
                 <p>
                   An ~80-line plain Markdown cheat sheet covering the 8-step agent protocol, command
                   matrix, and conflict payload structure.
                 </p>
               </div>
-              <div>
+              <div class="agent-card-footer">
                 <code class="cmd">GET /git-flow-cli/AI.md</code>
                 <a href={`${base}/AI.md`} class="agent-link">
-                  View raw AI.md →
+                  View raw AI.md
                 </a>
               </div>
-            </div>
+            </article>
 
-            <div class="agent-card">
+            <article class="agent-card">
               <div>
-                <span class="agent-layer-num">Layer 3 · Open Standard</span>
-                <h3>Packaged Agent Skill</h3>
+                <h3>3. Packaged agent skill</h3>
                 <p>
                   Follows the Agent Skills specification (<code>skills/gfc/SKILL.md</code>) so
                   compatible coding harnesses load ~100 tokens until branching is needed.
                 </p>
               </div>
-              <div>
+              <div class="agent-card-footer">
                 <code class="cmd">skills/gfc/SKILL.md</code>
                 <a href={`${base}/docs/ai-agents/overview/`} class="agent-link">
-                  Read integration guide →
+                  Read integration guide
                 </a>
               </div>
-            </div>
+            </article>
           </div>
         </div>
       </section>
@@ -230,8 +262,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <div>
-          <strong>gfc</strong> (<code>git-flow-cli</code>) · MIT License
+        <div class="footer-meta">
+          <span>
+            <strong>gfc</strong> (<code>git-flow-cli</code>)
+          </span>
+          <span>MIT License</span>
         </div>
         <div class="footer-links">
           <a href={`${base}/docs/getting-started/`}>Documentation</a>
@@ -244,10 +279,36 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
             target="_blank"
             rel="noopener noreferrer"
           >
-            GitHub
+            GitHub ↗
           </a>
         </div>
       </div>
     </footer>
+
+    <script>
+      const toggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+      const updateLabel = (theme: string) => {
+        if (!toggle) return;
+        toggle.setAttribute(
+          'aria-label',
+          theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'
+        );
+      };
+
+      const currentTheme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+      updateLabel(currentTheme);
+
+      toggle?.addEventListener('click', () => {
+        const nextTheme =
+          document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = nextTheme;
+        try {
+          localStorage.setItem('starlight-theme', nextTheme);
+        } catch {
+          // Ignore storage errors in restricted contexts.
+        }
+        updateLabel(nextTheme);
+      });
+    </script>
   </body>
 </html>
