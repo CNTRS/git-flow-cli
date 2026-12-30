@@ -40,7 +40,7 @@ Or build and install locally from source:
 bun install
 bun run build
 npm pack
-npm install -g ./git-flow-cli-0.1.0.tgz
+npm install -g ./git-flow-cli-0.2.0.tgz
 
 # Or compile a standalone native binary (bin/gfc)
 bun run build:bin
