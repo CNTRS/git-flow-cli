@@ -56,6 +56,24 @@ When `--json` is active:
 }
 ```
 
+#### `gfc sync --json`
+
+```json
+{
+  "status": "SUCCESS",
+  "exitCode": 0,
+  "action": "SYNC",
+  "strategy": "oneflow",
+  "workType": "feature",
+  "sourceBranch": "main",
+  "currentBranch": "feature/auth-jwt",
+  "pulledCurrentBranch": false,
+  "pulledSourceBranch": false,
+  "upToDate": false,
+  "message": "Synced 'feature/auth-jwt' with changes from 'main'."
+}
+```
+
 #### `gfc feature finish --json`
 
 ```json
@@ -100,7 +118,7 @@ Returned when validation or a Git precondition fails. Always includes a closed `
 
 ### `exitCode: 2` — `CONFLICT`
 
-Returned **only** by `finish` commands and `gfc continue` when a merge conflict requires human or agent resolution:
+Returned **only** by `gfc sync`, `finish` commands, and `gfc continue` when a merge conflict requires human or agent resolution:
 
 ```json
 {

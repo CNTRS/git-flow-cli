@@ -45,6 +45,15 @@ Initialize or update `.gfc.json` at the repository root.
 
 Inspect whether `.gfc.json` is initialized, the active `strategy`, `currentBranch`, detected `workType` (`feature`, `hotfix`, `release`, or `null`), working tree cleanliness (`isDirty`), any active `pendingFlow` or orphaned `staleFlow`, and the `recommendedAction`.
 
+### `gfc sync [--pull] [--pull-source]`
+
+Synchronize the currently checked-out work branch (`feature/*`, `hotfix/*`, or `release/*`) with upstream changes from its strategy source branch (`main`, or `develop` for Gitflow features — note that Gitflow `release/*` branches sync strictly from `main` so only production hotfixes are absorbed).
+
+- **Local-first by default:** merges the local source branch into the active work branch (`--no-ff`), returning `"upToDate": true` without creating extra merge commits when the source branch is already an ancestor.
+- `--pull` — Fetches `origin` and, if `origin/<currentBranch>` exists and has new commits, merges it into `<currentBranch>` before integrating the strategy source branch.
+- `--pull-source` — Fast-forwards the local source branch from `origin` **without switching branches** (`git fetch -- origin refs/heads/<source>:refs/heads/<source>`) before merging it into `<currentBranch>`.
+- On conflict, persists atomic `.git/gfc-state` with `snapshots[<currentBranch>]` and exits with `2` (`CONFLICT`), supporting full recovery via `gfc continue` and `gfc abort`.
+
 ### `gfc continue`
 
 Resume an interrupted multi-step flow after resolving merge conflicts and staging files with `git add`. Returns `0` when all remaining steps finish, `2` if conflicts remain or a subsequent merge step conflicts, or `1` on error (`NO_FLOW_IN_PROGRESS`, `STALE_FLOW_STATE`).

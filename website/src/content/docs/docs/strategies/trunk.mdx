@@ -42,6 +42,10 @@ gfc hotfix finish --json
 
 **Step pipeline:** `MERGE(main)` → `DELETE_LOCAL_BRANCH(hotfix/auth-null-check)`
 
+### Syncing with `main`
+
+While working on any `feature/*` or `hotfix/*` branch, run `gfc sync` (or `gfc sync --pull --pull-source` when collaborating via `origin`) to merge new `main` commits into your active branch with full `continue`/`abort` conflict recovery.
+
 :::note[No Release Branches in Trunk-Based]
 Calling `gfc release start` or `gfc release finish` when `.gfc.json` is configured with `"strategy": "trunk"` returns `exitCode: 1` with `errorCode: "UNSUPPORTED_WORK_TYPE"`. If you want a single `main` branch **with** version-tagged release branches, use [Oneflow](/git-flow-cli/docs/strategies/oneflow/).
 :::

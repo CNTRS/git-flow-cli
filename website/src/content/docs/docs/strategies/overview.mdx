@@ -13,19 +13,19 @@ Strategies never invoke Git subprocesses directly. Instead, they validate reposi
 
 ## Strategy Comparison Matrix
 
-All operations are **local-first** (no automatic `fetch`, `pull`, or `push`) and require a clean tracked working tree (`DIRTY_WORKING_TREE` otherwise).
+All operations are **local-first** by default (no automatic `fetch`, `pull`, or `push` unless `--pull` / `--pull-source` is explicitly passed on `gfc sync`) and require a clean tracked working tree (`DIRTY_WORKING_TREE` otherwise).
 
-| Strategy | Work Type | Base Branch (`start`) | Finish Step Pipeline | Creates Tag |
-| :--- | :--- | :--- | :--- | :--- |
-| **[Trunk-Based](/git-flow-cli/docs/strategies/trunk/)** | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
-| **[Trunk-Based](/git-flow-cli/docs/strategies/trunk/)** | `hotfix` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
-| **[Trunk-Based](/git-flow-cli/docs/strategies/trunk/)** | `release` | Unsupported | Fails with `UNSUPPORTED_WORK_TYPE` | — |
-| **[Gitflow](/git-flow-cli/docs/strategies/gitflow/)** | `feature` | `develop` | `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | No |
-| **[Gitflow](/git-flow-cli/docs/strategies/gitflow/)** | `release` | `develop` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| **[Gitflow](/git-flow-cli/docs/strategies/gitflow/)** | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| **[Oneflow](/git-flow-cli/docs/strategies/oneflow/)** | `feature` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
-| **[Oneflow](/git-flow-cli/docs/strategies/oneflow/)** | `release` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| **[Oneflow](/git-flow-cli/docs/strategies/oneflow/)** | `hotfix` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| Strategy | Work Type | Base Branch (`start`) | Sync Source (`sync`) | Finish Step Pipeline | Creates Tag |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **[Trunk-Based](/git-flow-cli/docs/strategies/trunk/)** | `feature` | `main` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
+| **[Trunk-Based](/git-flow-cli/docs/strategies/trunk/)** | `hotfix` | `main` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
+| **[Trunk-Based](/git-flow-cli/docs/strategies/trunk/)** | `release` | Unsupported | — | Fails with `UNSUPPORTED_WORK_TYPE` | — |
+| **[Gitflow](/git-flow-cli/docs/strategies/gitflow/)** | `feature` | `develop` | `develop` | `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | No |
+| **[Gitflow](/git-flow-cli/docs/strategies/gitflow/)** | `release` | `develop` | `main` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| **[Gitflow](/git-flow-cli/docs/strategies/gitflow/)** | `hotfix` | `main` | `main` | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| **[Oneflow](/git-flow-cli/docs/strategies/oneflow/)** | `feature` | `main` | `main` | `MERGE(main)` → `DELETE_LOCAL_BRANCH` | No |
+| **[Oneflow](/git-flow-cli/docs/strategies/oneflow/)** | `release` | `main` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| **[Oneflow](/git-flow-cli/docs/strategies/oneflow/)** | `hotfix` | `main` | `main` | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
 
 ## Strict Branch Type Verification
 

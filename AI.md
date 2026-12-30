@@ -7,7 +7,7 @@
 - Pass `--json` on every command: `stdout` emits strictly valid JSON; prompts are disabled.
 - Use `-y` / `--yes` when non-interactive defaults are desired without `--json`.
 - Run `gfc --describe` to inspect the live JSON Schema specification for all commands, flags, exit codes, and error codes.
-- Local-first: `gfc` never runs `fetch`, `pull`, or `push` automatically.
+- Local-first: `gfc` never runs `fetch`, `pull`, or `push` automatically unless explicitly requested (e.g., `gfc sync --pull` / `--pull-source`).
 - Exit codes:
   - `0` — `SUCCESS`
   - `1` — `ERROR` (see `errorCode` and optional `recommendedAction`)
@@ -57,12 +57,13 @@ Global flags: `--json`, `-y` / `--yes`, `--describe`, `--version`.
 3. If `initialized: false`, initialize strategy: `gfc init --strategy trunk --json`
 4. Start work branch: `gfc feature start auth-jwt --json`
 5. Make edits, stage, and commit tracked changes.
-6. Finish current branch: `gfc feature finish --json`
-7. If `exitCode === 2` (`CONFLICT`):
+6. (Optional) Sync upstream changes from the strategy source branch into the active work branch: `gfc sync --json` (add `--pull` / `--pull-source` to fetch `origin` first).
+7. Finish current branch: `gfc feature finish --json`
+8. If `exitCode === 2` (`CONFLICT` on `sync`, `finish`, or `continue`):
    - Inspect `conflictedFiles` and resolve conflict markers.
    - Stage resolved files: `git add <files>`
    - Resume flow: `gfc continue --json` (repeat if a second merge conflicts, e.g., Gitflow `develop`).
-8. To cancel and roll back all branch/tag changes: `gfc abort --json`
+9. To cancel and roll back all branch/tag changes: `gfc abort --json`
 
 ## Example Conflict Response (`exitCode: 2`)
 

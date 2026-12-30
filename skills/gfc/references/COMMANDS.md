@@ -27,19 +27,20 @@
 
 ## Strategy Matrix
 
-| Strategy  | Work Type | Base Branch | Finish Steps                                                            | Tag                    |
-| --------- | --------- | ----------- | ----------------------------------------------------------------------- | ---------------------- |
-| `trunk`   | `feature` | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
-| `trunk`   | `hotfix`  | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
-| `trunk`   | `release` | Unsupported | Returns `UNSUPPORTED_WORK_TYPE`                                         | —                      |
-| `gitflow` | `feature` | `develop`   | `MERGE(develop)` → `DELETE_LOCAL_BRANCH`                                | No                     |
-| `gitflow` | `release` | `develop`   | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `gitflow` | `hotfix`  | `main`      | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
-| `oneflow` | `feature` | `main`      | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
-| `oneflow` | `release` | `main`      | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
-| `oneflow` | `hotfix`  | `main`      | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
+| Strategy  | Work Type | Base Branch (`start`) | Sync Source (`sync`) | Finish Steps                                                            | Tag                    |
+| --------- | --------- | --------------------- | -------------------- | ----------------------------------------------------------------------- | ---------------------- |
+| `trunk`   | `feature` | `main`                | `main`               | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `trunk`   | `hotfix`  | `main`                | `main`               | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `trunk`   | `release` | Unsupported           | —                    | Returns `UNSUPPORTED_WORK_TYPE`                                         | —                      |
+| `gitflow` | `feature` | `develop`             | `develop`            | `MERGE(develop)` → `DELETE_LOCAL_BRANCH`                                | No                     |
+| `gitflow` | `release` | `develop`             | `main`               | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `gitflow` | `hotfix`  | `main`                | `main`               | `MERGE(main)` → `CREATE_TAG` → `MERGE(develop)` → `DELETE_LOCAL_BRANCH` | `<tagPrefix><version>` |
+| `oneflow` | `feature` | `main`                | `main`               | `MERGE(main)` → `DELETE_LOCAL_BRANCH`                                   | No                     |
+| `oneflow` | `release` | `main`                | `main`               | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
+| `oneflow` | `hotfix`  | `main`                | `main`               | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
 
 `DELETE_LOCAL_BRANCH` is omitted when `deleteBranchOnFinish: false` in `.gfc.json` or when `--keep` is passed.
+`gfc sync` is local-first by default; pass `--pull` to fetch `origin` and merge `origin/<currentBranch>` first (when present), and `--pull-source` to fast-forward the local source branch from `origin` without switching branches.
 
 ## Error Codes (`exitCode: 1`)
 
