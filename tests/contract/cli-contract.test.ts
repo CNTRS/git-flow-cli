@@ -67,6 +67,26 @@ describe('CLI agentic contract & anti-drift', () => {
     expect(spec.errorCodes).toEqual([...ERROR_CODES]);
     expect(spec.commands).toHaveLength(11);
 
+    const initCommand = spec.commands.find(
+      (cmd: { name: string }) => cmd.name === 'init',
+    );
+    expect(
+      initCommand.flags.map((flag: { name: string }) => flag.name),
+    ).toContain('squash');
+
+    for (const finishName of [
+      'feature finish',
+      'hotfix finish',
+      'release finish',
+    ]) {
+      const finishCmd = spec.commands.find(
+        (cmd: { name: string }) => cmd.name === finishName,
+      );
+      expect(
+        finishCmd.flags.map((flag: { name: string }) => flag.name),
+      ).toEqual(['keep', 'squash', 'no-squash', 'message']);
+    }
+
     for (const command of spec.commands) {
       expect(command.exitCodes['0'].schema.type).toBe('object');
       expect(command.exitCodes['0'].schema.properties).toBeTypeOf('object');

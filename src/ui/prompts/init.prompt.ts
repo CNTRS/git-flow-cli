@@ -103,10 +103,23 @@ export async function resolveInitInput(
     keepBranches = !deleteOnFinish;
   }
 
+  let squash = opts.squash;
+  if (squash === undefined) {
+    const squashDefault = await driver.confirm({
+      message: 'Squash commits into a single commit on finish by default?',
+      initialValue: false,
+    });
+    if (driver.isCancel(squashDefault)) {
+      throw new UserCancelledError('Initialization cancelled.');
+    }
+    squash = squashDefault;
+  }
+
   return {
     strategy,
     main,
     ...(develop ? { develop } : {}),
     keepBranches,
+    squash,
   };
 }

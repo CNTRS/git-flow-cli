@@ -5,11 +5,13 @@ import { ContinueUseCase } from '../application/continue.use-case.js';
 import { FinishWorkUseCase } from '../application/finish-work.use-case.js';
 import { InitUseCase } from '../application/init.use-case.js';
 import type { CliResponse, ErrorResponse } from '../application/responses.js';
+import { buildDefaultSquashSubject } from '../application/squash-message.helper.js';
 import { StartWorkUseCase } from '../application/start-work.use-case.js';
 import { StatusUseCase } from '../application/status.use-case.js';
 import { SyncUseCase } from '../application/sync.use-case.js';
 import type { WorkType } from '../domain/config.model.js';
 import { AppError } from '../domain/errors.js';
+import { createStrategy } from '../domain/strategy/strategy.factory.js';
 import { ConfigRepository } from '../infrastructure/config/config.repository.js';
 import { StateRepository } from '../infrastructure/config/state.repository.js';
 import { GitAdapter } from '../infrastructure/git/git.adapter.js';
@@ -17,15 +19,16 @@ import { buildDescribePayload } from './command-registry.js';
 import { formatJson } from './formatters/json.formatter.js';
 import { formatText } from './formatters/text.formatter.js';
 import {
-  confirmAbort,
-  confirmFinish,
-  confirmSync,
-} from './prompts/confirm.prompt.js';
-import { resolveInitInput } from './prompts/init.prompt.js';
-import {
   clackPromptDriver,
   UserCancelledError,
 } from './prompts/prompt.driver.js';
+import {
+  confirmAbort,
+  confirmFinish,
+  confirmSync,
+  resolveSquashMessage,
+} from './prompts/confirm.prompt.js';
+import { resolveInitInput } from './prompts/init.prompt.js';
 import { resolveStartInput } from './prompts/start.prompt.js';
 import { isNonInteractive } from './runtime.js';
 
@@ -127,23 +130,91 @@ function registerWorkCommands(
     .command('finish')
     .description(`Finish the current ${workType} branch`)
     .option('--keep', 'Keep local branch after merging')
-    .action(async (opts: { keep?: boolean }, cmd: Command) => {
-      await runAction(cmd, async ({ interactive }) => {
-        const { git, configRepo, stateRepo } = createDependencies();
-        if (interactive && (await git.isGitRepo())) {
-          await confirmFinish(
+    .option('--squash', 'Squash branch commits into a single commit on finish')
+    .option(
+      '--no-squash',
+      'Use a standard --no-ff merge even when squashOnFinish is enabled in .gfc.json',
+    )
+    .option(
+      '-m, --message <message>',
+      'Custom commit message when finishing with squash',
+    )
+    .action(
+      async (
+        opts: { keep?: boolean; squash?: boolean; message?: string },
+        cmd: Command,
+      ) => {
+        await runAction(cmd, async ({ interactive }) => {
+          const squashSource = cmd.getOptionValueSource('squash');
+          const squash =
+            squashSource === 'cli' ? Boolean(opts.squash) : undefined;
+          const { git, configRepo, stateRepo } = createDependencies();
+          let message = opts.message;
+
+          if (interactive && (await git.isGitRepo())) {
+            const currentBranch = await git.getCurrentBranch();
+            let effectiveSquash = Boolean(squash);
+            let defaultSubject = `Squash merge branch '${currentBranch ?? workType}'`;
+
+            if (currentBranch && (await configRepo.exists())) {
+              try {
+                const config = await configRepo.load();
+                const plan = createStrategy(config).planFinish(
+                  workType,
+                  currentBranch,
+                  {
+                    keepBranch: Boolean(opts.keep),
+                    ...(squash !== undefined ? { squash } : {}),
+                    ...(message !== undefined ? { message } : {}),
+                  },
+                );
+                effectiveSquash = plan.operation === 'SQUASH';
+                if (
+                  effectiveSquash &&
+                  message === undefined &&
+                  (await git.branchExists(plan.finalBranch))
+                ) {
+                  const commits = await git.getBranchCommitMessages(
+                    plan.finalBranch,
+                    currentBranch,
+                  );
+                  defaultSubject = buildDefaultSquashSubject(
+                    currentBranch,
+                    plan.finalBranch,
+                    commits,
+                  );
+                }
+              } catch {
+                // Defer validation errors to FinishWorkUseCase
+              }
+            }
+
+            await confirmFinish(
+              workType,
+              currentBranch,
+              interactive,
+              undefined,
+              { squash: effectiveSquash },
+            );
+            if (effectiveSquash && message === undefined) {
+              message = await resolveSquashMessage(
+                defaultSubject,
+                message,
+                interactive,
+              );
+            }
+          }
+
+          const useCase = new FinishWorkUseCase(git, configRepo, stateRepo);
+          return useCase.execute({
             workType,
-            await git.getCurrentBranch(),
-            interactive,
-          );
-        }
-        const useCase = new FinishWorkUseCase(git, configRepo, stateRepo);
-        return useCase.execute({
-          workType,
-          keepBranch: Boolean(opts.keep),
+            keepBranch: Boolean(opts.keep),
+            ...(squash !== undefined ? { squash } : {}),
+            ...(message !== undefined ? { message } : {}),
+          });
         });
-      });
-    });
+      },
+    );
 }
 
 const program = new Command();
@@ -175,6 +246,10 @@ program
   .option('--main <branch>', 'Main branch name')
   .option('--develop <branch>', 'Develop branch name (gitflow)')
   .option('--keep-branches', 'Keep local branches after finishing')
+  .option(
+    '--squash',
+    'Squash branch commits into a single commit on finish by default',
+  )
   .action(
     async (
       opts: {
@@ -182,6 +257,7 @@ program
         main?: string;
         develop?: string;
         keepBranches?: boolean;
+        squash?: boolean;
       },
       cmd: Command,
     ) => {

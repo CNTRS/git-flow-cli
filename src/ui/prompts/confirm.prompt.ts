@@ -10,20 +10,50 @@ export async function confirmFinish(
   currentBranch: string | null,
   interactive: boolean,
   driver: PromptDriver = clackPromptDriver,
+  options: { squash?: boolean } = {},
 ): Promise<void> {
   if (!interactive) {
     return;
   }
 
   const branchLabel = currentBranch ?? `current ${workType} branch`;
+  const suffix = options.squash ? ' (squash)' : '';
   const confirmed = await driver.confirm({
-    message: `Finish ${workType} branch '${branchLabel}'?`,
+    message: `Finish ${workType} branch '${branchLabel}'${suffix}?`,
     initialValue: true,
   });
 
   if (driver.isCancel(confirmed) || !confirmed) {
     throw new UserCancelledError('Finish cancelled.');
   }
+}
+
+export async function resolveSquashMessage(
+  defaultSubject: string,
+  providedMessage: string | undefined,
+  interactive: boolean,
+  driver: PromptDriver = clackPromptDriver,
+): Promise<string | undefined> {
+  if (!interactive || providedMessage !== undefined) {
+    return providedMessage;
+  }
+
+  const value = await driver.text({
+    message: 'Squash commit message (press Enter to use default)',
+    placeholder: defaultSubject,
+    defaultValue: defaultSubject,
+  });
+
+  if (driver.isCancel(value)) {
+    throw new UserCancelledError('Finish cancelled.');
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === defaultSubject) {
+    return undefined;
+  }
+
+  return trimmed;
 }
 
 export async function confirmAbort(

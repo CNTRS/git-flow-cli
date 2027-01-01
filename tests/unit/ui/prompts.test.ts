@@ -3,6 +3,7 @@ import {
   confirmAbort,
   confirmFinish,
   confirmSync,
+  resolveSquashMessage,
 } from '../../../src/ui/prompts/confirm.prompt.js';
 import { resolveInitInput } from '../../../src/ui/prompts/init.prompt.js';
 import {
@@ -49,6 +50,9 @@ describe('interactive prompts', () => {
           driver,
         ),
       ).resolves.toBeUndefined();
+      expect(
+        await resolveSquashMessage('feat: default', undefined, false, driver),
+      ).toBeUndefined();
 
       expect(driver.intro).not.toHaveBeenCalled();
       expect(driver.select).not.toHaveBeenCalled();
@@ -58,11 +62,14 @@ describe('interactive prompts', () => {
   });
 
   describe('resolveInitInput', () => {
-    it('prompts for trunk options without asking for develop branch', async () => {
+    it('prompts for trunk options including squash default without asking for develop branch', async () => {
       const driver = createMockDriver({
         select: vi.fn().mockResolvedValue('trunk'),
         text: vi.fn().mockResolvedValue('main'),
-        confirm: vi.fn().mockResolvedValue(true),
+        confirm: vi
+          .fn()
+          .mockResolvedValueOnce(true)
+          .mockResolvedValueOnce(true),
       });
 
       const result = await resolveInitInput({}, true, driver);
@@ -71,11 +78,12 @@ describe('interactive prompts', () => {
         strategy: 'trunk',
         main: 'main',
         keepBranches: false,
+        squash: true,
       });
       expect(driver.intro).toHaveBeenCalledWith('gfc init');
       expect(driver.select).toHaveBeenCalledTimes(1);
       expect(driver.text).toHaveBeenCalledTimes(1);
-      expect(driver.confirm).toHaveBeenCalledTimes(1);
+      expect(driver.confirm).toHaveBeenCalledTimes(2);
     });
 
     it('prompts for develop branch only for gitflow and respects pre-supplied flags', async () => {
@@ -84,7 +92,12 @@ describe('interactive prompts', () => {
       });
 
       const result = await resolveInitInput(
-        { strategy: 'gitflow', main: 'master', keepBranches: true },
+        {
+          strategy: 'gitflow',
+          main: 'master',
+          keepBranches: true,
+          squash: false,
+        },
         true,
         driver,
       );
@@ -94,6 +107,7 @@ describe('interactive prompts', () => {
         main: 'master',
         develop: 'dev',
         keepBranches: true,
+        squash: false,
       });
       expect(driver.select).not.toHaveBeenCalled();
       expect(driver.text).toHaveBeenCalledTimes(1);
@@ -193,6 +207,44 @@ describe('interactive prompts', () => {
       ).rejects.toBeInstanceOf(UserCancelledError);
       await expect(
         confirmSync('feature/a', {}, true, cancelDriver),
+      ).rejects.toBeInstanceOf(UserCancelledError);
+    });
+
+    it('resolves custom squash commit message or preserves full default when unchanged', async () => {
+      const acceptDefaultDriver = createMockDriver({
+        text: vi.fn().mockResolvedValue('feat: default title'),
+      });
+      expect(
+        await resolveSquashMessage(
+          'feat: default title',
+          undefined,
+          true,
+          acceptDefaultDriver,
+        ),
+      ).toBeUndefined();
+
+      const customDriver = createMockDriver({
+        text: vi.fn().mockResolvedValue('  feat(auth): custom title  '),
+      });
+      expect(
+        await resolveSquashMessage(
+          'feat: default title',
+          undefined,
+          true,
+          customDriver,
+        ),
+      ).toBe('feat(auth): custom title');
+
+      const cancelDriver = createMockDriver({
+        text: vi.fn().mockResolvedValue(CANCEL),
+      });
+      await expect(
+        resolveSquashMessage(
+          'feat: default title',
+          undefined,
+          true,
+          cancelDriver,
+        ),
       ).rejects.toBeInstanceOf(UserCancelledError);
     });
   });

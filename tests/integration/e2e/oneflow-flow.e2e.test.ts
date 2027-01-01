@@ -165,4 +165,58 @@ describe('gfc Oneflow E2E', () => {
     expect(await runGit(repo, ['rev-parse', 'main'])).toBe(mainUpdatedSha);
     expect(await runGit(repo, ['tag', '--list', 'v1.0.2'])).toBe('');
   });
+
+  it('supports release and hotfix finish --squash tagging the linear squashed commit and zero-commit releases', async () => {
+    const repo = await makeOneflowRepo();
+
+    // 1. Multi-commit release squashed into 1 linear commit tagged v1.1.0
+    await runGfc(repo, ['release', 'start', '1.1.0', '--json']);
+    await writeAndCommit(repo, 'version.txt', '1.1.0\n', 'chore: bump version');
+    await writeAndCommit(
+      repo,
+      'CHANGELOG.md',
+      '## 1.1.0\n',
+      'docs: update changelog',
+    );
+
+    const mainCountBefore = Number(
+      await runGit(repo, ['rev-list', '--count', 'main']),
+    );
+    const releaseFinish = await runGfc(repo, [
+      'release',
+      'finish',
+      '--squash',
+      '-m',
+      'chore(release): prepare v1.1.0',
+      '--json',
+    ]);
+    expect(releaseFinish.exitCode).toBe(0);
+    expect(releaseFinish.json).toMatchObject({
+      action: 'RELEASE_FINISH',
+      currentBranch: 'main',
+      createdTag: 'v1.1.0',
+      deletedBranch: 'release/1.1.0',
+    });
+    expect(Number(await runGit(repo, ['rev-list', '--count', 'main']))).toBe(
+      mainCountBefore + 1,
+    );
+    const mainSha = await runGit(repo, ['rev-parse', 'main']);
+    const tagSha = await runGit(repo, ['rev-parse', 'v1.1.0']);
+    expect(tagSha).toBe(mainSha);
+    expect(await runGit(repo, ['log', '-1', '--format=%B', 'main'])).toBe(
+      'chore(release): prepare v1.1.0',
+    );
+
+    // 2. Zero-commit release branch (tag-only release) with --squash
+    await runGfc(repo, ['release', 'start', '1.1.1', '--json']);
+    const zeroCommitRelease = await runGfc(repo, [
+      'release',
+      'finish',
+      '--squash',
+      '--json',
+    ]);
+    expect(zeroCommitRelease.exitCode).toBe(0);
+    expect(zeroCommitRelease.json.createdTag).toBe('v1.1.1');
+    expect(await runGit(repo, ['rev-parse', 'v1.1.1'])).toBe(mainSha);
+  });
 });
