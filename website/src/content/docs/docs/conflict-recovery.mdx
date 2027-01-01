@@ -9,10 +9,10 @@ When a `finish` operation encounters merge conflicts, `gfc` **never blindly abor
 
 1. **Pre-flight check:** `gfc` verifies that the working tree has no uncommitted tracked modifications (`DIRTY_WORKING_TREE` if dirty).
 2. **Snapshot capture:** Before executing step 1, `gfc` records the starting commit SHA of every target branch involved in the plan (`snapshots`).
-3. **Conflict detection:** If `git merge --no-ff` conflicts:
-   - `gfc` resolves the worktree-safe state path via `git rev-parse --git-path gfc-state` (compatible with normal repos, `git worktree`, submodules, and subdirectories).
-   - Writes `gfc-state` atomically (temporary file in the same directory + `rename`).
-   - Leaves Git in its native `MERGING` state and exits with **`exitCode: 2`**.
+3. **Conflict detection:** If `git merge --no-ff` (or `git merge --squash` when finishing with `--squash` / `squashOnFinish: true`) conflicts:
+   - `gfc` resolves the worktree-safe state path via `git rev-parse --git-path gfc-state` (and detects squash conflicts via `git rev-parse --git-path SQUASH_MSG`, compatible with normal repos, `git worktree`, submodules, and subdirectories).
+   - Writes `gfc-state` atomically (temporary file in the same directory + `rename`), including `operation: "SQUASH"` and any custom or resolved `commitMessage` so `-m` is never lost across conflict resolution.
+   - Leaves Git with its unmerged index entries and exits with **`exitCode: 2`**.
 4. **Resolution:** Resolve conflict markers in the files listed under `conflictedFiles` and stage them with `git add <files>`.
 5. **Resume or Roll Back:**
    - Run `gfc continue` (`gfc continue --json`) to commit the merge and execute all `remainingSteps`.
@@ -48,7 +48,7 @@ When a `finish` operation encounters merge conflicts, `gfc` **never blindly abor
 
 Even in multi-step Gitflow finishes where `main` was already merged and tagged before `develop` conflicted, `gfc abort` restores total consistency:
 
-1. If `MERGE_HEAD` is present, runs `git merge --abort`.
+1. If `MERGE_HEAD` is present, runs `git merge --abort`; if a squash merge conflict (`SQUASH_MSG`) is active, runs `git reset --merge`.
 2. Resets every modified branch (`main`, `develop`, etc.) back to its exact pre-flow commit SHA recorded in `snapshots`.
 3. Deletes `tagName` locally if `CREATE_TAG` was already recorded in `completedSteps`.
 4. Checks out `originalBranch` and removes `gfc-state`.
@@ -58,5 +58,5 @@ Even in multi-step Gitflow finishes where `main` was already merged and tagged b
 `gfc` handles common manual interventions gracefully:
 
 - **`gfc continue` with unresolved files:** Checks `git diff --name-only --diff-filter=U`. If unmerged paths remain, `gfc` refuses to commit and returns `exitCode: 2` (`CONFLICT`) again with the updated `conflictedFiles` list.
-- **`gfc continue` after a manual `git commit`:** If a user resolved conflicts and ran `git commit` manually (`MERGE_HEAD` no longer exists, and the step's merge is complete), `gfc continue` detects the completed merge and proceeds with the remaining steps.
-- **Orphaned state (`staleFlow`):** If someone ran `git merge --abort` manually without `gfc abort`, `gfc status --json` sets `"staleFlow": true` (and `continue` returns `STALE_FLOW_STATE`), guiding you to run `gfc abort` to clean up safely.
+- **`gfc continue` after a manual `git commit`:** If a user resolved conflicts and ran `git commit` manually (e.g. clicking *Commit* in VS Code / JetBrains so `MERGE_HEAD` or `SQUASH_MSG` no longer exists and the target branch SHA advanced), `gfc continue` detects the completed integration and proceeds with the remaining steps (such as tagging and `git branch -D`).
+- **Orphaned state & data-loss protection (`staleFlow`):** If someone ran `git merge --abort`, `git reset --merge`, or even `git reset HEAD && git checkout -- .` manually (which leaves an orphaned `SQUASH_MSG` with zero staged changes), `gfc status --json` sets `"staleFlow": true` and `continue` returns `STALE_FLOW_STATE` — refusing to run `git branch -D` on unmerged work and guiding you to run `gfc abort` safely.

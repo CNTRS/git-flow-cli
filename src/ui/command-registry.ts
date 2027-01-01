@@ -75,11 +75,30 @@ const conflictExit: ExitCodeSpec = {
   responseSchema: ConflictResponseSchema,
 };
 
-const keepFlag: CommandFlagSpec = {
-  name: 'keep',
-  type: 'boolean',
-  description: 'Keep local branch after merging',
-};
+const finishFlags: CommandFlagSpec[] = [
+  {
+    name: 'keep',
+    type: 'boolean',
+    description: 'Keep local branch after merging',
+  },
+  {
+    name: 'squash',
+    type: 'boolean',
+    description: 'Squash branch commits into a single commit on finish',
+  },
+  {
+    name: 'no-squash',
+    type: 'boolean',
+    description:
+      'Use a standard --no-ff merge even when squashOnFinish is enabled in .gfc.json',
+  },
+  {
+    name: 'message',
+    type: 'string',
+    description:
+      'Custom commit message when finishing with squash (-m, --message)',
+  },
+];
 
 export const COMMAND_SPECS: CommandSpec[] = [
   {
@@ -108,6 +127,12 @@ export const COMMAND_SPECS: CommandSpec[] = [
         name: 'keep-branches',
         type: 'boolean',
         description: 'Keep local branches after finishing',
+      },
+      {
+        name: 'squash',
+        type: 'boolean',
+        description:
+          'Squash branch commits into a single commit on finish by default',
       },
     ],
     exitCodes: {
@@ -192,7 +217,7 @@ export const COMMAND_SPECS: CommandSpec[] = [
     description:
       'Finish the current feature branch according to the active strategy',
     args: [],
-    flags: [keepFlag],
+    flags: finishFlags,
     exitCodes: {
       '0': { status: 'SUCCESS', responseSchema: FinishSuccessResponseSchema },
       '1': standardErrorExit,
@@ -221,7 +246,7 @@ export const COMMAND_SPECS: CommandSpec[] = [
     description:
       'Finish the current hotfix branch according to the active strategy',
     args: [],
-    flags: [keepFlag],
+    flags: finishFlags,
     exitCodes: {
       '0': { status: 'SUCCESS', responseSchema: FinishSuccessResponseSchema },
       '1': standardErrorExit,
@@ -250,7 +275,7 @@ export const COMMAND_SPECS: CommandSpec[] = [
     description:
       'Finish the current release branch according to the active strategy',
     args: [],
-    flags: [keepFlag],
+    flags: finishFlags,
     exitCodes: {
       '0': { status: 'SUCCESS', responseSchema: FinishSuccessResponseSchema },
       '1': standardErrorExit,

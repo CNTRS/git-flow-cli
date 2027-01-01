@@ -11,19 +11,19 @@
 
 ## Commands
 
-| Command          | Args        | Flags                                                                                              | Exit Codes    |
-| ---------------- | ----------- | -------------------------------------------------------------------------------------------------- | ------------- |
-| `init`           | —           | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches` | `0`, `1`      |
-| `status`         | —           | —                                                                                                  | `0`, `1`      |
-| `sync`           | —           | `--pull`, `--pull-source`                                                                          | `0`, `1`, `2` |
-| `continue`       | —           | —                                                                                                  | `0`, `1`, `2` |
-| `abort`          | —           | —                                                                                                  | `0`, `1`      |
-| `feature start`  | `<name>`    | —                                                                                                  | `0`, `1`      |
-| `feature finish` | —           | `--keep`                                                                                           | `0`, `1`, `2` |
-| `hotfix start`   | `<version>` | —                                                                                                  | `0`, `1`      |
-| `hotfix finish`  | —           | `--keep`                                                                                           | `0`, `1`, `2` |
-| `release start`  | `<version>` | —                                                                                                  | `0`, `1`      |
-| `release finish` | —           | `--keep`                                                                                           | `0`, `1`, `2` |
+| Command          | Args        | Flags                                                                                                          | Exit Codes    |
+| ---------------- | ----------- | -------------------------------------------------------------------------------------------------------------- | ------------- |
+| `init`           | —           | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches`, `--squash` | `0`, `1`      |
+| `status`         | —           | —                                                                                                              | `0`, `1`      |
+| `sync`           | —           | `--pull`, `--pull-source`                                                                                      | `0`, `1`, `2` |
+| `continue`       | —           | —                                                                                                              | `0`, `1`, `2` |
+| `abort`          | —           | —                                                                                                              | `0`, `1`      |
+| `feature start`  | `<name>`    | —                                                                                                              | `0`, `1`      |
+| `feature finish` | —           | `--keep`, `--squash`, `--no-squash`, `-m / --message <msg>`                                                    | `0`, `1`, `2` |
+| `hotfix start`   | `<version>` | —                                                                                                              | `0`, `1`      |
+| `hotfix finish`  | —           | `--keep`, `--squash`, `--no-squash`, `-m / --message <msg>`                                                    | `0`, `1`, `2` |
+| `release start`  | `<version>` | —                                                                                                              | `0`, `1`      |
+| `release finish` | —           | `--keep`, `--squash`, `--no-squash`, `-m / --message <msg>`                                                    | `0`, `1`, `2` |
 
 ## Strategy Matrix
 
@@ -40,6 +40,7 @@
 | `oneflow` | `hotfix`  | `main`                | `main`               | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
 
 `DELETE_LOCAL_BRANCH` is omitted when `deleteBranchOnFinish: false` in `.gfc.json` or when `--keep` is passed.
+Pass `--squash` (or set `"squashOnFinish": true` in `.gfc.json`; override per run with `--no-squash`) to collapse branch commits into a single commit on `finish` using `-m "<message>"` (or an automatic clean default that preserves single-commit messages and summarizes multi-commit subjects while ignoring intermediate `gfc sync` merges). In `gitflow`, `release` and `hotfix` always use `--no-ff` merges to preserve `main ↔ develop` ancestry (passing `--squash` explicitly on them returns `UNSUPPORTED_WORK_TYPE`).
 `gfc sync` is local-first by default; pass `--pull` to fetch `origin` and merge `origin/<currentBranch>` first (when present), and `--pull-source` to fast-forward the local source branch from `origin` without switching branches.
 
 ## Error Codes (`exitCode: 1`)

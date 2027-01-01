@@ -15,19 +15,19 @@
 
 ## Commands
 
-| Command              | Args        | Flags                                                                                              | Exit Codes    |
-| -------------------- | ----------- | -------------------------------------------------------------------------------------------------- | ------------- |
-| `gfc init`           | —           | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches` | `0`, `1`      |
-| `gfc status`         | —           | —                                                                                                  | `0`, `1`      |
-| `gfc sync`           | —           | `--pull`, `--pull-source`                                                                          | `0`, `1`, `2` |
-| `gfc continue`       | —           | —                                                                                                  | `0`, `1`, `2` |
-| `gfc abort`          | —           | —                                                                                                  | `0`, `1`      |
-| `gfc feature start`  | `<name>`    | —                                                                                                  | `0`, `1`      |
-| `gfc feature finish` | —           | `--keep`                                                                                           | `0`, `1`, `2` |
-| `gfc hotfix start`   | `<version>` | —                                                                                                  | `0`, `1`      |
-| `gfc hotfix finish`  | —           | `--keep`                                                                                           | `0`, `1`, `2` |
-| `gfc release start`  | `<version>` | —                                                                                                  | `0`, `1`      |
-| `gfc release finish` | —           | `--keep`                                                                                           | `0`, `1`, `2` |
+| Command              | Args        | Flags                                                                                                          | Exit Codes    |
+| -------------------- | ----------- | -------------------------------------------------------------------------------------------------------------- | ------------- |
+| `gfc init`           | —           | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches`, `--squash` | `0`, `1`      |
+| `gfc status`         | —           | —                                                                                                              | `0`, `1`      |
+| `gfc sync`           | —           | `--pull`, `--pull-source`                                                                                      | `0`, `1`, `2` |
+| `gfc continue`       | —           | —                                                                                                              | `0`, `1`, `2` |
+| `gfc abort`          | —           | —                                                                                                              | `0`, `1`      |
+| `gfc feature start`  | `<name>`    | —                                                                                                              | `0`, `1`      |
+| `gfc feature finish` | —           | `--keep`, `--squash`, `--no-squash`, `-m / --message <msg>`                                                    | `0`, `1`, `2` |
+| `gfc hotfix start`   | `<version>` | —                                                                                                              | `0`, `1`      |
+| `gfc hotfix finish`  | —           | `--keep`, `--squash`, `--no-squash`, `-m / --message <msg>`                                                    | `0`, `1`, `2` |
+| `gfc release start`  | `<version>` | —                                                                                                              | `0`, `1`      |
+| `gfc release finish` | —           | `--keep`, `--squash`, `--no-squash`, `-m / --message <msg>`                                                    | `0`, `1`, `2` |
 
 Global flags: `--json`, `-y` / `--yes`, `--describe`, `--version`.
 
@@ -58,7 +58,7 @@ Global flags: `--json`, `-y` / `--yes`, `--describe`, `--version`.
 4. Start work branch: `gfc feature start auth-jwt --json`
 5. Make edits, stage, and commit tracked changes.
 6. (Optional) Sync upstream changes from the strategy source branch into the active work branch: `gfc sync --json` (add `--pull` / `--pull-source` to fetch `origin` first).
-7. Finish current branch: `gfc feature finish --json`
+7. Finish current branch: `gfc feature finish --json` (or `gfc feature finish --squash -m "feat: ..." --json` for a single linear commit; note that in `gitflow`, `release`/`hotfix` always use `--no-ff` merges to preserve `main ↔ develop` ancestry).
 8. If `exitCode === 2` (`CONFLICT` on `sync`, `finish`, or `continue`):
    - Inspect `conflictedFiles` and resolve conflict markers.
    - Stage resolved files: `git add <files>`

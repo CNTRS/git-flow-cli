@@ -11,6 +11,7 @@ const baseConfig: TrunkConfig = {
     hotfix: 'hotfix/',
   },
   deleteBranchOnFinish: true,
+  squashOnFinish: false,
 };
 
 describe('TrunkStrategy', () => {
@@ -53,6 +54,7 @@ describe('TrunkStrategy', () => {
       workBranch: 'feature/auth-jwt',
       targetBranches: ['main'],
       finalBranch: 'main',
+      operation: 'MERGE',
       steps: [
         { type: 'MERGE', targetBranch: 'main' },
         { type: 'DELETE_LOCAL_BRANCH', branch: 'feature/auth-jwt' },
@@ -71,6 +73,56 @@ describe('TrunkStrategy', () => {
     expect(keepByConfig.planFinish('hotfix', 'hotfix/1.0.1').steps).toEqual([
       { type: 'MERGE', targetBranch: 'main' },
     ]);
+  });
+
+  it('resolves SQUASH vs MERGE operation from config, CLI overrides, and validates message', () => {
+    const defaultMerge = new TrunkStrategy(baseConfig);
+    expect(
+      defaultMerge.planFinish('feature', 'feature/auth-jwt', { squash: true })
+        .operation,
+    ).toBe('SQUASH');
+    expect(
+      defaultMerge.planFinish('hotfix', 'hotfix/1.0.1', {
+        squash: true,
+        message: 'fix(auth): token leak',
+      }).operation,
+    ).toBe('SQUASH');
+
+    const defaultSquash = new TrunkStrategy({
+      ...baseConfig,
+      squashOnFinish: true,
+    });
+    expect(
+      defaultSquash.planFinish('feature', 'feature/auth-jwt').operation,
+    ).toBe('SQUASH');
+    expect(defaultSquash.planFinish('hotfix', 'hotfix/1.0.1').operation).toBe(
+      'SQUASH',
+    );
+    expect(
+      defaultSquash.planFinish('feature', 'feature/auth-jwt', { squash: false })
+        .operation,
+    ).toBe('MERGE');
+
+    expect(() =>
+      defaultMerge.planFinish('feature', 'feature/auth-jwt', {
+        message: 'feat: without squash',
+      }),
+    ).toThrowError(
+      expect.objectContaining({
+        code: 'MISSING_REQUIRED_ARGUMENT',
+      }),
+    );
+
+    expect(() =>
+      defaultMerge.planFinish('feature', 'feature/auth-jwt', {
+        squash: true,
+        message: '   ',
+      }),
+    ).toThrowError(
+      expect.objectContaining({
+        code: 'MISSING_REQUIRED_ARGUMENT',
+      }),
+    );
   });
 
   it('throws BRANCH_TYPE_MISMATCH with recommendedAction when finishing wrong branch type', () => {

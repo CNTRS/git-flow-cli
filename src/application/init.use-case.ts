@@ -12,6 +12,7 @@ export interface InitInput {
   main?: string;
   develop?: string;
   keepBranches?: boolean;
+  squash?: boolean;
 }
 
 export class InitUseCase {
@@ -47,6 +48,7 @@ export class InitUseCase {
     const strategy = parsedStrategy.data;
     const mainBranch = input.main ?? 'main';
     const deleteBranchOnFinish = !input.keepBranches;
+    const squashOnFinish = Boolean(input.squash);
 
     let config: GfcConfigInput;
     if (strategy === 'trunk') {
@@ -55,6 +57,7 @@ export class InitUseCase {
         strategy: 'trunk',
         mainBranch,
         deleteBranchOnFinish,
+        squashOnFinish,
       };
     } else if (strategy === 'gitflow') {
       config = {
@@ -63,6 +66,7 @@ export class InitUseCase {
         mainBranch,
         developBranch: input.develop ?? 'develop',
         deleteBranchOnFinish,
+        squashOnFinish,
       };
     } else {
       config = {
@@ -70,6 +74,7 @@ export class InitUseCase {
         strategy: 'oneflow',
         mainBranch,
         deleteBranchOnFinish,
+        squashOnFinish,
       };
     }
 

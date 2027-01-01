@@ -40,38 +40,89 @@ export class ContinueUseCase {
     const currentStep = state.remainingSteps[0];
 
     if (currentStep?.type === 'MERGE') {
-      const mergeInProgress = await this.git.isMergeInProgress();
+      if (state.operation === 'SQUASH') {
+        const squashInProgress = await this.git.isSquashMergeInProgress();
 
-      if (mergeInProgress) {
-        const conflictedFiles = await this.git.getConflictedFiles();
-        if (conflictedFiles.length > 0) {
-          const statePath = await this.stateRepo.getStatePath();
-          const pendingStateFile = await formatPendingStateFile(
-            this.git,
-            statePath,
-          );
-          return buildConflictResponse(
-            state,
-            pendingStateFile,
-            conflictedFiles,
+        if (squashInProgress) {
+          const conflictedFiles = await this.git.getConflictedFiles();
+          if (conflictedFiles.length > 0) {
+            const statePath = await this.stateRepo.getStatePath();
+            const pendingStateFile = await formatPendingStateFile(
+              this.git,
+              statePath,
+            );
+            return buildConflictResponse(
+              state,
+              pendingStateFile,
+              conflictedFiles,
+              currentStep.targetBranch,
+              currentStep.sourceBranch,
+            );
+          }
+
+          if (!(await this.git.hasStagedChanges())) {
+            const snapshotSha = state.snapshots[currentStep.targetBranch];
+            const currentSha = await this.git.getBranchCommit(
+              currentStep.targetBranch,
+            );
+            if (!snapshotSha || currentSha === snapshotSha) {
+              throw new AppError(
+                'STALE_FLOW_STATE',
+                `Pending squash flow into '${currentStep.targetBranch}' has no staged changes to commit (it may have been reset manually).`,
+                { recommendedAction: 'gfc abort --json' },
+              );
+            }
+          } else {
+            await this.git.commitSquashMerge(state.commitMessage);
+          }
+        } else {
+          const snapshotSha = state.snapshots[currentStep.targetBranch];
+          const currentSha = await this.git.getBranchCommit(
             currentStep.targetBranch,
-            currentStep.sourceBranch,
           );
+
+          if (!snapshotSha || currentSha === snapshotSha) {
+            throw new AppError(
+              'STALE_FLOW_STATE',
+              `Pending flow state is stale: squash merge into '${currentStep.targetBranch}' is neither in progress nor committed.`,
+              { recommendedAction: 'gfc abort --json' },
+            );
+          }
         }
-
-        await this.git.commitMerge();
       } else {
-        const snapshotSha = state.snapshots[currentStep.targetBranch];
-        const currentSha = await this.git.getBranchCommit(
-          currentStep.targetBranch,
-        );
+        const mergeInProgress = await this.git.isMergeInProgress();
 
-        if (!snapshotSha || currentSha === snapshotSha) {
-          throw new AppError(
-            'STALE_FLOW_STATE',
-            `Pending flow state is stale: merge into '${currentStep.targetBranch}' is neither in progress nor committed.`,
-            { recommendedAction: 'gfc abort --json' },
+        if (mergeInProgress) {
+          const conflictedFiles = await this.git.getConflictedFiles();
+          if (conflictedFiles.length > 0) {
+            const statePath = await this.stateRepo.getStatePath();
+            const pendingStateFile = await formatPendingStateFile(
+              this.git,
+              statePath,
+            );
+            return buildConflictResponse(
+              state,
+              pendingStateFile,
+              conflictedFiles,
+              currentStep.targetBranch,
+              currentStep.sourceBranch,
+            );
+          }
+
+          await this.git.commitMerge();
+        } else {
+          const snapshotSha = state.snapshots[currentStep.targetBranch];
+          const currentSha = await this.git.getBranchCommit(
+            currentStep.targetBranch,
           );
+
+          if (!snapshotSha || currentSha === snapshotSha) {
+            throw new AppError(
+              'STALE_FLOW_STATE',
+              `Pending flow state is stale: merge into '${currentStep.targetBranch}' is neither in progress nor committed.`,
+              { recommendedAction: 'gfc abort --json' },
+            );
+          }
         }
       }
 

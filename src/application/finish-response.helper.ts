@@ -25,7 +25,9 @@ export function buildConflictResponse(
 ): ConflictResponse {
   const detail = conflictSourceBranch
     ? `syncing '${conflictSourceBranch}' into '${conflictTargetBranch}'`
-    : `merging into '${conflictTargetBranch}'`;
+    : state.operation === 'SQUASH'
+      ? `squashing into '${conflictTargetBranch}'`
+      : `merging into '${conflictTargetBranch}'`;
 
   return {
     status: 'CONFLICT',
@@ -33,8 +35,12 @@ export function buildConflictResponse(
     action: state.pendingAction,
     pendingStateFile,
     conflictedFiles,
-    completedSteps: state.completedSteps.map(formatFlowStep),
-    remainingSteps: state.remainingSteps.map(formatFlowStep),
+    completedSteps: state.completedSteps.map((step) =>
+      formatFlowStep(step, state.operation),
+    ),
+    remainingSteps: state.remainingSteps.map((step) =>
+      formatFlowStep(step, state.operation),
+    ),
     message: `Merge conflicts detected while ${detail}. Resolve conflicts, stage files, and run 'gfc continue --json'.`,
     recommendedAction: 'gfc continue --json',
   };
@@ -57,8 +63,10 @@ export function buildFinishSuccessResponse(
     };
   }
 
+  const verb =
+    result.state.operation === 'SQUASH' ? 'Squashed and merged' : 'Merged';
   const parts = [
-    `Merged '${result.state.workBranch}' into '${result.currentBranch}'`,
+    `${verb} '${result.state.workBranch}' into '${result.currentBranch}'`,
   ];
   if (result.createdTag) {
     parts.push(`created tag '${result.createdTag}'`);

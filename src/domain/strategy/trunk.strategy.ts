@@ -1,12 +1,13 @@
 import type { TrunkConfig, WorkType } from '../config.model.js';
 import { AppError } from '../errors.js';
 import type { FlowStep } from '../flow-state.model.js';
-import type {
-  FinishOptions,
-  FinishPlan,
-  GitStrategy,
-  StartPlan,
-  SyncPlan,
+import {
+  type FinishOptions,
+  type FinishPlan,
+  type GitStrategy,
+  type StartPlan,
+  type SyncPlan,
+  validateFinishMessageOption,
 } from './git-strategy.interface.js';
 
 export class TrunkStrategy implements GitStrategy {
@@ -67,6 +68,10 @@ export class TrunkStrategy implements GitStrategy {
       );
     }
 
+    const operation =
+      (options.squash ?? this.config.squashOnFinish) ? 'SQUASH' : 'MERGE';
+    validateFinishMessageOption(workType, operation, options.message);
+
     const shouldDelete =
       this.config.deleteBranchOnFinish && !options.keepBranch;
     const steps: FlowStep[] = [
@@ -83,6 +88,7 @@ export class TrunkStrategy implements GitStrategy {
       workBranch: currentBranch,
       targetBranches: [this.config.mainBranch],
       finalBranch: this.config.mainBranch,
+      operation,
       steps,
     };
   }

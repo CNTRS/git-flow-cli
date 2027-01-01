@@ -13,6 +13,7 @@ const baseConfig: OneflowConfig = {
   },
   versionTagPrefix: 'v',
   deleteBranchOnFinish: true,
+  squashOnFinish: false,
 };
 
 describe('OneflowStrategy', () => {
@@ -54,6 +55,7 @@ describe('OneflowStrategy', () => {
       workBranch: 'feature/ui',
       targetBranches: ['main'],
       finalBranch: 'main',
+      operation: 'MERGE',
       steps: [
         { type: 'MERGE', targetBranch: 'main' },
         { type: 'DELETE_LOCAL_BRANCH', branch: 'feature/ui' },
@@ -66,6 +68,7 @@ describe('OneflowStrategy', () => {
       workBranch: 'release/1.0.0',
       targetBranches: ['main'],
       finalBranch: 'main',
+      operation: 'MERGE',
       tagName: 'v1.0.0',
       steps: [
         { type: 'MERGE', targetBranch: 'main' },
@@ -82,12 +85,34 @@ describe('OneflowStrategy', () => {
       workBranch: 'hotfix/1.0.1',
       targetBranches: ['main'],
       finalBranch: 'main',
+      operation: 'MERGE',
       tagName: 'v1.0.1',
       steps: [
         { type: 'MERGE', targetBranch: 'main' },
         { type: 'CREATE_TAG', tagName: 'v1.0.1' },
       ],
     });
+  });
+
+  it('supports SQUASH across feature, release, and hotfix with --no-squash override', () => {
+    const squashStrategy = new OneflowStrategy({
+      ...baseConfig,
+      squashOnFinish: true,
+    });
+
+    expect(squashStrategy.planFinish('feature', 'feature/ui').operation).toBe(
+      'SQUASH',
+    );
+    expect(
+      squashStrategy.planFinish('release', 'release/1.0.0').operation,
+    ).toBe('SQUASH');
+    expect(squashStrategy.planFinish('hotfix', 'hotfix/1.0.1').operation).toBe(
+      'SQUASH',
+    );
+    expect(
+      squashStrategy.planFinish('release', 'release/1.0.0', { squash: false })
+        .operation,
+    ).toBe('MERGE');
   });
 
   it('throws BRANCH_TYPE_MISMATCH with recommendedAction on mismatch', () => {

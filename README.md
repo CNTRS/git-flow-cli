@@ -90,6 +90,7 @@ Configuration is stored in `.gfc.json` at the repository root and validated with
 | `oneflow` | `hotfix`  | `main`                | `main`               | `MERGE(main)` → `CREATE_TAG` → `DELETE_LOCAL_BRANCH`                    | `<tagPrefix><version>` |
 
 Pass `--keep` on `finish` (or set `"deleteBranchOnFinish": false` in `.gfc.json`) to preserve the local branch.
+Pass `--squash` on `finish` (or set `"squashOnFinish": true` in `.gfc.json`, overridable per run with `--no-squash`) and optional `-m "<message>"` to collapse a branch into a single linear commit (`gitflow` `release`/`hotfix` preserve `--no-ff` merge ancestry automatically).
 On `gfc sync`, pass `--pull` to fetch `origin` and merge remote changes for the active work branch first, and `--pull-source` to fast-forward the local source branch from `origin` without switching branches.
 
 ## Conflict Handling (`continue` / `abort`)
@@ -143,7 +144,7 @@ Planned milestones in priority order (see section 10 of [ARCHITECTURE.md](ARCHIT
 - [x] **Static Website with Astro** — `website/` workspace with dual Human/Agent landing page, strategy & AI contract docs, and static asset hosting.
 - [x] **Native Binaries CD & `install.sh`** — Cross-platform `bun build --compile` binaries published to GitHub Releases with SHA-256 checksums and `install.sh`.
 - [x] **Source Branch Synchronization (`gfc sync`, merge mode + opt-in `--pull` / `--pull-source`)** — Strategy-aware upstream sync (`planSync`, including `release ← main` in Gitflow), checkout-free remote source fast-forward, `upToDate` fast-path, and full conflict recovery via `gfc-state`, `snapshots`, `gfc continue`, and `gfc abort`.
-- [ ] **`finish --squash` Integration** — Squash merge support in `StepRunner` (`SQUASH_MSG` conflict handling, `git reset --merge` rollback, and optional `.gfc.json` default).
+- [x] **`finish --squash` Integration** — Squash merge support in `StepRunner` (`--squash` / `--no-squash` / `-m`, `.gfc.json` `squashOnFinish` default, smart `--no-merges` commit messages, `SQUASH_MSG` conflict handling, `git reset --merge` rollback, and Gitflow dual-branch ancestry protection).
 - [ ] **Opt-in Remote Synchronization** — Explicit `--fetch` (on `start`), `--push` and `--delete-remote` (on `finish`), optional `.gfc.json` remote defaults, and multi-remote (`upstream` + `origin`) support while preserving local-first defaults.
 - [ ] **`github-flow` Strategy** — Direct `main` integration with short-lived branches and optional prefixes.
 - [ ] **`env` Strategy (`gfc promote`)** — Environment branching (`main → staging → production`) with `gfc promote` and hotfix back-merges.

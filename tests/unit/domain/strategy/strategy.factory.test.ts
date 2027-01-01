@@ -13,6 +13,7 @@ describe('createStrategy', () => {
         mainBranch: 'main',
         prefixes: { feature: 'feature/', hotfix: 'hotfix/' },
         deleteBranchOnFinish: true,
+        squashOnFinish: false,
       }),
     ).toBeInstanceOf(TrunkStrategy);
 
@@ -29,6 +30,7 @@ describe('createStrategy', () => {
         },
         versionTagPrefix: 'v',
         deleteBranchOnFinish: true,
+        squashOnFinish: false,
       }),
     ).toBeInstanceOf(GitflowStrategy);
 
@@ -44,6 +46,7 @@ describe('createStrategy', () => {
         },
         versionTagPrefix: 'v',
         deleteBranchOnFinish: true,
+        squashOnFinish: false,
       }),
     ).toBeInstanceOf(OneflowStrategy);
   });

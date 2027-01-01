@@ -27,6 +27,8 @@ export class AbortUseCase {
 
     if (await this.git.isMergeInProgress()) {
       await this.git.abortMerge();
+    } else if (await this.git.isSquashMergeInProgress()) {
+      await this.git.abortSquashMerge();
     }
 
     const restoredBranches: string[] = [];

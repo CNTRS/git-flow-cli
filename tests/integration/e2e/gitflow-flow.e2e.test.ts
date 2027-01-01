@@ -262,4 +262,81 @@ describe('gfc Gitflow E2E', () => {
     expect(status.json.pendingFlow).toBeNull();
     expect(status.json.staleFlow).toBe(false);
   });
+
+  it('squashes features into develop when squashOnFinish is true while keeping --no-ff ancestry for releases/hotfixes and rejecting explicit --squash', async () => {
+    const repo = await createTempRepo();
+    tempDirs.push(repo);
+    const init = await runGfc(repo, [
+      'init',
+      '--strategy',
+      'gitflow',
+      '--squash',
+      '--json',
+    ]);
+    expect(init.exitCode).toBe(0);
+    await runGit(repo, ['add', '.gfc.json']);
+    await runGit(repo, ['commit', '-m', 'Add gitflow squash config']);
+    await runGit(repo, ['branch', 'develop']);
+
+    // 1. Feature branch is squashed linearly into develop by default
+    await runGfc(repo, ['feature', 'start', 'checkout', '--json']);
+    await writeAndCommit(repo, 'cart.ts', 'export const a = 1;\n', 'wip 1');
+    await writeAndCommit(repo, 'pay.ts', 'export const b = 2;\n', 'wip 2');
+
+    const devCountBefore = Number(
+      await runGit(repo, ['rev-list', '--count', 'develop']),
+    );
+    const featFinish = await runGfc(repo, [
+      'feature',
+      'finish',
+      '-m',
+      'feat(checkout): add cart and pay',
+      '--json',
+    ]);
+    expect(featFinish.exitCode).toBe(0);
+    expect(Number(await runGit(repo, ['rev-list', '--count', 'develop']))).toBe(
+      devCountBefore + 1,
+    );
+
+    // 2. Release branch rejects explicit --squash, and uses --no-ff automatically without flags preserving merge-base
+    await runGfc(repo, ['release', 'start', '1.0.0', '--json']);
+    const releaseTipSha = await writeAndCommit(
+      repo,
+      'version.txt',
+      '1.0.0\n',
+      'chore: bump 1.0.0',
+    );
+
+    const rejectedSquash = await runGfc(repo, [
+      'release',
+      'finish',
+      '--squash',
+      '--json',
+    ]);
+    expect(rejectedSquash.exitCode).toBe(1);
+    expect(rejectedSquash.json).toMatchObject({
+      errorCode: 'UNSUPPORTED_WORK_TYPE',
+      recommendedAction: 'gfc release finish --json',
+    });
+
+    const relFinish = await runGfc(repo, ['release', 'finish', '--json']);
+    expect(relFinish.exitCode).toBe(0);
+    expect(relFinish.json.createdTag).toBe('v1.0.0');
+
+    // Verify both main and develop received 2-parent merge commits advancing merge-base to releaseTipSha
+    const mainParents = await runGit(repo, [
+      'rev-list',
+      '--parents',
+      '-n',
+      '1',
+      'main',
+    ]);
+    expect(mainParents.split(' ')).toHaveLength(3);
+    expect(await runGit(repo, ['merge-base', 'main', 'develop'])).toBe(
+      releaseTipSha,
+    );
+    expect(await runGit(repo, ['log', '--format=%s', 'main'])).toContain(
+      'feat(checkout): add cart and pay',
+    );
+  });
 });

@@ -43,7 +43,17 @@ export class StatusUseCase {
       return false;
     }
 
-    if (await this.git.isMergeInProgress()) {
+    if (pendingFlow.operation === 'SQUASH') {
+      if (await this.git.isSquashMergeInProgress()) {
+        const [conflictedFiles, staged] = await Promise.all([
+          this.git.getConflictedFiles(),
+          this.git.hasStagedChanges(),
+        ]);
+        if (conflictedFiles.length > 0 || staged) {
+          return false;
+        }
+      }
+    } else if (await this.git.isMergeInProgress()) {
       return false;
     }
 
@@ -103,8 +113,12 @@ export class StatusUseCase {
         ? {
             action: pendingFlow.pendingAction,
             workBranch: pendingFlow.workBranch,
-            completedSteps: pendingFlow.completedSteps.map(formatFlowStep),
-            remainingSteps: pendingFlow.remainingSteps.map(formatFlowStep),
+            completedSteps: pendingFlow.completedSteps.map((step) =>
+              formatFlowStep(step, pendingFlow.operation),
+            ),
+            remainingSteps: pendingFlow.remainingSteps.map((step) =>
+              formatFlowStep(step, pendingFlow.operation),
+            ),
           }
         : null,
       staleFlow,

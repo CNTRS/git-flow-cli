@@ -24,6 +24,7 @@ describe('ConfigSchema', () => {
         hotfix: 'hotfix/',
       },
       deleteBranchOnFinish: true,
+      squashOnFinish: false,
     });
   });
 
@@ -37,11 +38,13 @@ describe('ConfigSchema', () => {
         hotfix: 'fix/',
       },
       deleteBranchOnFinish: false,
+      squashOnFinish: true,
     });
 
     expect(parsed.mainBranch).toBe('master');
     expect(parsed.prefixes.feature).toBe('feat/');
     expect(parsed.deleteBranchOnFinish).toBe(false);
+    expect(parsed.squashOnFinish).toBe(true);
   });
 
   it('parses minimal gitflow config and applies defaults', () => {
@@ -64,6 +67,7 @@ describe('ConfigSchema', () => {
       },
       versionTagPrefix: 'v',
       deleteBranchOnFinish: true,
+      squashOnFinish: false,
     });
   });
 
@@ -85,7 +89,19 @@ describe('ConfigSchema', () => {
       },
       versionTagPrefix: 'v',
       deleteBranchOnFinish: true,
+      squashOnFinish: false,
     });
+  });
+
+  it('rejects non-boolean squashOnFinish values', () => {
+    expect(
+      ConfigSchema.safeParse({
+        version: 1,
+        strategy: 'oneflow',
+        mainBranch: 'main',
+        squashOnFinish: 'yes',
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects disallowed fields on trunk strategy', () => {

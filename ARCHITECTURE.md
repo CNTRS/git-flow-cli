@@ -50,17 +50,18 @@ El desarrollo asistido por IA requiere que los agentes puedan interactuar con el
 
 El archivo `.gfc.json` se valida con **Zod** mediante una **unión discriminada por `strategy`**, garantizando que cada estrategia solo admita los campos que tienen sentido para ella.
 
-| Campo                  | `trunk`      | `gitflow`   | `oneflow`    | Descripción / Default                                                                    |
-| ---------------------- | ------------ | ----------- | ------------ | ---------------------------------------------------------------------------------------- |
-| `version`              | Obligatorio  | Obligatorio | Obligatorio  | Versión del esquema (`1`). Permite migraciones futuras.                                  |
-| `strategy`             | `"trunk"`    | `"gitflow"` | `"oneflow"`  | Discriminador de la estrategia activa.                                                   |
-| `mainBranch`           | Obligatorio  | Obligatorio | Obligatorio  | Rama principal (default `"main"`).                                                       |
-| `developBranch`        | ❌ No aplica | Obligatorio | ❌ No aplica | Rama de integración continua (default `"develop"`).                                      |
-| `prefixes.feature`     | Opcional     | Opcional    | Opcional     | Prefijo para ramas feature (default `"feature/"`).                                       |
-| `prefixes.hotfix`      | Opcional     | Opcional    | Opcional     | Prefijo para ramas hotfix (default `"hotfix/"`).                                         |
-| `prefixes.release`     | ❌ No aplica | Opcional    | Opcional     | Prefijo para ramas release (default `"release/"`).                                       |
-| `versionTagPrefix`     | ❌ No aplica | Opcional    | Opcional     | Prefijo para tags de versión en `release`/`hotfix` (default `"v"`).                      |
-| `deleteBranchOnFinish` | Opcional     | Opcional    | Opcional     | Si se borra la rama local tras finalizar (default `true`; sobreescribible con `--keep`). |
+| Campo                  | `trunk`      | `gitflow`   | `oneflow`    | Descripción / Default                                                                                             |
+| ---------------------- | ------------ | ----------- | ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `version`              | Obligatorio  | Obligatorio | Obligatorio  | Versión del esquema (`1`). Permite migraciones futuras.                                                           |
+| `strategy`             | `"trunk"`    | `"gitflow"` | `"oneflow"`  | Discriminador de la estrategia activa.                                                                            |
+| `mainBranch`           | Obligatorio  | Obligatorio | Obligatorio  | Rama principal (default `"main"`).                                                                                |
+| `developBranch`        | ❌ No aplica | Obligatorio | ❌ No aplica | Rama de integración continua (default `"develop"`).                                                               |
+| `prefixes.feature`     | Opcional     | Opcional    | Opcional     | Prefijo para ramas feature (default `"feature/"`).                                                                |
+| `prefixes.hotfix`      | Opcional     | Opcional    | Opcional     | Prefijo para ramas hotfix (default `"hotfix/"`).                                                                  |
+| `prefixes.release`     | ❌ No aplica | Opcional    | Opcional     | Prefijo para ramas release (default `"release/"`).                                                                |
+| `versionTagPrefix`     | ❌ No aplica | Opcional    | Opcional     | Prefijo para tags de versión en `release`/`hotfix` (default `"v"`).                                               |
+| `deleteBranchOnFinish` | Opcional     | Opcional    | Opcional     | Si se borra la rama local tras finalizar (default `true`; sobreescribible con `--keep`).                          |
+| `squashOnFinish`       | Opcional     | Opcional    | Opcional     | Si `finish` integra mediante squash en 1 commit lineal por defecto (default `false`; override con `--no-squash`). |
 
 #### Ejemplos de `.gfc.json` por estrategia
 
@@ -75,7 +76,8 @@ El archivo `.gfc.json` se valida con **Zod** mediante una **unión discriminada 
     "feature": "feature/",
     "hotfix": "hotfix/"
   },
-  "deleteBranchOnFinish": true
+  "deleteBranchOnFinish": true,
+  "squashOnFinish": false
 }
 ```
 
@@ -93,7 +95,8 @@ El archivo `.gfc.json` se valida con **Zod** mediante una **unión discriminada 
     "release": "release/"
   },
   "versionTagPrefix": "v",
-  "deleteBranchOnFinish": true
+  "deleteBranchOnFinish": true,
+  "squashOnFinish": false
 }
 ```
 
@@ -110,7 +113,8 @@ El archivo `.gfc.json` se valida con **Zod** mediante una **unión discriminada 
     "release": "release/"
   },
   "versionTagPrefix": "v",
-  "deleteBranchOnFinish": true
+  "deleteBranchOnFinish": true,
+  "squashOnFinish": false
 }
 ```
 
@@ -174,13 +178,13 @@ Pensada desde el inicio para flujos multi-paso (como `release finish` o `hotfix 
 }
 ```
 
-_(El campo `operation` soporta `"MERGE"` en el MVP y queda preparado para `"SQUASH"` y `"REBASE"` en futuras iteraciones)._
+_(El campo `operation` soporta `"MERGE"` y `"SQUASH"` —con `commitMessage` opcional persistido para conservar `-m` o el mensaje por defecto tras conflictos—, y queda preparado para `"REBASE"` en futuras iteraciones)._
 
 ### Semántica de `gfc abort` (Rollback Completo)
 
-Para garantizar consistencia total incluso en flujos multi-paso:
+Para garantizar consistencia total incluso en flujos multi-paso o integraciones con `--squash`:
 
-1. Si hay un merge en curso (`MERGE_HEAD`), ejecuta `git merge --abort`.
+1. Si hay un merge en curso (`MERGE_HEAD`), ejecuta `git merge --abort`; si hay un squash en conflicto (`SQUASH_MSG`), ejecuta `git reset --merge`.
 2. Restaura todas las ramas modificadas a sus SHAs originales guardados en `snapshots`.
 3. Elimina el tag local `tagName` si figura en `completedSteps`.
 4. Vuelve a `originalBranch` y elimina `gfc-state`.
@@ -351,13 +355,13 @@ git-flow-cli/
 
 ### Comandos Generales
 
-| Comando        | Descripción                                                                                            | Flags Específicos                                                                                  | Exit Codes    |
-| -------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ------------- |
-| `gfc init`     | Inicializa o actualiza `.gfc.json`                                                                     | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches` | `0`, `1`      |
-| `gfc status`   | Devuelve estrategia activa, rama actual, estado del working tree, flujo pendiente y acción recomendada | —                                                                                                  | `0`, `1`      |
-| `gfc sync`     | Sincroniza la rama de trabajo activa con su rama origen estratégica (local-first por defecto)          | `--pull`, `--pull-source`                                                                          | `0`, `1`, `2` |
-| `gfc continue` | Reanuda un flujo interrumpido tras resolver conflictos                                                 | —                                                                                                  | `0`, `1`, `2` |
-| `gfc abort`    | Cancela un flujo interrumpido y revierte ramas/tags mediante `snapshots`                               | —                                                                                                  | `0`, `1`      |
+| Comando        | Descripción                                                                                            | Flags Específicos                                                                                              | Exit Codes    |
+| -------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------- |
+| `gfc init`     | Inicializa o actualiza `.gfc.json`                                                                     | `--strategy <trunk\|gitflow\|oneflow>`, `--main <branch>`, `--develop <branch>`, `--keep-branches`, `--squash` | `0`, `1`      |
+| `gfc status`   | Devuelve estrategia activa, rama actual, estado del working tree, flujo pendiente y acción recomendada | —                                                                                                              | `0`, `1`      |
+| `gfc sync`     | Sincroniza la rama de trabajo activa con su rama origen estratégica (local-first por defecto)          | `--pull`, `--pull-source`                                                                                      | `0`, `1`, `2` |
+| `gfc continue` | Reanuda un flujo interrumpido tras resolver conflictos                                                 | —                                                                                                              | `0`, `1`, `2` |
+| `gfc abort`    | Cancela un flujo interrumpido y revierte ramas/tags mediante `snapshots`                               | —                                                                                                              | `0`, `1`      |
 
 ### Gestión de Tareas (`feature`, `hotfix`, `release`)
 
@@ -368,9 +372,9 @@ gfc hotfix start <version> [--json] [-y]
 gfc release start <version> [--json] [-y]
 
 # Finalizar la rama de trabajo actual (debe coincidir con el tipo indicado)
-gfc feature finish [--keep] [--json] [-y]
-gfc hotfix finish [--keep] [--json] [-y]
-gfc release finish [--keep] [--json] [-y]
+gfc feature finish [--keep] [--squash | --no-squash] [-m <message>] [--json] [-y]
+gfc hotfix finish [--keep] [--squash | --no-squash] [-m <message>] [--json] [-y]
+gfc release finish [--keep] [--squash | --no-squash] [-m <message>] [--json] [-y]
 ```
 
 - `start` solo devuelve `exitCode` `0` (`SUCCESS`) o `1` (`ERROR`). Nunca produce `2` (`CONFLICT`).
@@ -685,8 +689,8 @@ Tras completar las Fases 0–6 y la migración del toolchain a **Bun + Oxc**, la
 
 5. **Integración `finish --squash`**
    - **Valor:** Muy Alto · **Esfuerzo:** Medio-Bajo · **Riesgo:** Bajo
-   - **Alcance:** Soporte de la operación `SQUASH` en `StepRunner` exclusivamente para `finish` (`git merge --squash`, detección de conflictos vía `SQUASH_MSG`, rollback con `git reset --merge` y borrado local con `deleteLocalBranch({ force: true })`), además de configuración por defecto opcional en `.gfc.json`.
-   - **Dependencias:** Ninguna; `FlowOperationSchema` y `GitPort.deleteLocalBranch` ya están preparados en el dominio.
+   - **Alcance:** Soporte de la operación `SQUASH` en `StepRunner` exclusivamente para `finish` (`git merge --squash`, flags `--squash` / `--no-squash` y `-m/--message`, mensajes por defecto inteligentes filtrando `--no-merges` para convivir con `gfc sync`, detección de conflictos vía `SQUASH_MSG` con guardia anti-pérdida de datos frente a `git reset HEAD` manual, rollback atómico ante fallo de Git hooks y en `gfc abort` mediante `git reset --merge`, borrado local con `deleteLocalBranch({ force: true })` y protección del `merge-base` `main ↔ develop` en `release`/`hotfix` de `gitflow`), además de configuración por defecto opcional `squashOnFinish` en `.gfc.json`.
+   - **Dependencias:** Ninguna; `FlowOperationSchema` y `GitPort.deleteLocalBranch` ya estaban preparados en el dominio.
 
 6. **Sincronización Remota Opt-in**
    - **Valor:** Alto · **Esfuerzo:** Medio · **Riesgo:** Medio

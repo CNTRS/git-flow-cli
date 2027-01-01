@@ -60,10 +60,13 @@ describe('FlowStateSchema', () => {
     expect(extraField.success).toBe(false);
   });
 
-  it('formats all flow step types consistently', () => {
+  it('formats all flow step types consistently across MERGE and SQUASH operations', () => {
     expect(formatFlowStep({ type: 'MERGE', targetBranch: 'main' })).toBe(
       'MERGE:main',
     );
+    expect(
+      formatFlowStep({ type: 'MERGE', targetBranch: 'main' }, 'SQUASH'),
+    ).toBe('SQUASH:main');
     expect(
       formatFlowStep({
         type: 'MERGE',
@@ -80,6 +83,32 @@ describe('FlowStateSchema', () => {
         branch: 'hotfix/1.2.1',
       }),
     ).toBe('DELETE_LOCAL_BRANCH:hotfix/1.2.1');
+  });
+
+  it('parses a SQUASH flow state with persisted commitMessage', () => {
+    const parsed = FlowStateSchema.parse({
+      version: 1,
+      pendingAction: 'FEATURE_FINISH',
+      strategy: 'trunk',
+      workBranch: 'feature/auth-jwt',
+      originalBranch: 'feature/auth-jwt',
+      operation: 'SQUASH',
+      commitMessage: 'feat(auth): add JWT refresh rotation',
+      snapshots: {
+        main: 'abc1234',
+      },
+      completedSteps: [],
+      remainingSteps: [
+        { type: 'MERGE', targetBranch: 'main' },
+        { type: 'DELETE_LOCAL_BRANCH', branch: 'feature/auth-jwt' },
+      ],
+    });
+
+    expect(parsed.operation).toBe('SQUASH');
+    expect(parsed.commitMessage).toBe('feat(auth): add JWT refresh rotation');
+    expect(formatFlowStep(parsed.remainingSteps[0]!, parsed.operation)).toBe(
+      'SQUASH:main',
+    );
   });
 
   it('parses a SYNC flow state with sourceBranch', () => {

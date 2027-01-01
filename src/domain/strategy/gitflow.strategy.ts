@@ -1,12 +1,13 @@
 import type { GitflowConfig, WorkType } from '../config.model.js';
 import { AppError } from '../errors.js';
 import type { FlowStep } from '../flow-state.model.js';
-import type {
-  FinishOptions,
-  FinishPlan,
-  GitStrategy,
-  StartPlan,
-  SyncPlan,
+import {
+  type FinishOptions,
+  type FinishPlan,
+  type GitStrategy,
+  type StartPlan,
+  type SyncPlan,
+  validateFinishMessageOption,
 } from './git-strategy.interface.js';
 
 export class GitflowStrategy implements GitStrategy {
@@ -71,6 +72,10 @@ export class GitflowStrategy implements GitStrategy {
       this.config.deleteBranchOnFinish && !options.keepBranch;
 
     if (workType === 'feature') {
+      const operation =
+        (options.squash ?? this.config.squashOnFinish) ? 'SQUASH' : 'MERGE';
+      validateFinishMessageOption(workType, operation, options.message);
+
       const steps: FlowStep[] = [
         { type: 'MERGE', targetBranch: this.config.developBranch },
       ];
@@ -83,9 +88,19 @@ export class GitflowStrategy implements GitStrategy {
         workBranch: currentBranch,
         targetBranches: [this.config.developBranch],
         finalBranch: this.config.developBranch,
+        operation,
         steps,
       };
     }
+
+    if (options.squash === true) {
+      throw new AppError(
+        'UNSUPPORTED_WORK_TYPE',
+        `Squash finish is not supported for '${workType}' branches in strategy 'gitflow' because dual-branch merges into '${this.config.mainBranch}' and '${this.config.developBranch}' require merge ancestry.`,
+        { recommendedAction: `gfc ${workType} finish --json` },
+      );
+    }
+    validateFinishMessageOption(workType, 'MERGE', options.message);
 
     const prefix =
       workType === 'release'
@@ -110,6 +125,7 @@ export class GitflowStrategy implements GitStrategy {
       workBranch: currentBranch,
       targetBranches: [this.config.mainBranch, this.config.developBranch],
       finalBranch: this.config.developBranch,
+      operation: 'MERGE',
       tagName,
       steps,
     };

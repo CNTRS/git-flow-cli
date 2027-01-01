@@ -11,11 +11,14 @@ import type { ConfigRepositoryPort } from './ports/config.repository.port.js';
 import type { GitPort } from './ports/git.port.js';
 import type { StateRepositoryPort } from './ports/state.repository.port.js';
 import type { ConflictResponse, FinishSuccessResponse } from './responses.js';
+import { buildDefaultSquashCommitMessage } from './squash-message.helper.js';
 import { StepRunner } from './step-runner.js';
 
 export interface FinishWorkInput {
   workType: WorkType;
   keepBranch?: boolean;
+  squash?: boolean;
+  message?: string;
 }
 
 export class FinishWorkUseCase {
@@ -60,7 +63,11 @@ export class FinishWorkUseCase {
     }
 
     const plan = strategy.planFinish(input.workType, currentBranch, {
-      keepBranch: input.keepBranch,
+      ...(input.keepBranch !== undefined
+        ? { keepBranch: input.keepBranch }
+        : {}),
+      ...(input.squash !== undefined ? { squash: input.squash } : {}),
+      ...(input.message !== undefined ? { message: input.message } : {}),
     });
 
     if (!(await this.git.isWorkingTreeClean())) {
@@ -81,13 +88,31 @@ export class FinishWorkUseCase {
       snapshots[targetBranch] = await this.git.getBranchCommit(targetBranch);
     }
 
+    let commitMessage: string | undefined;
+    if (plan.operation === 'SQUASH') {
+      if (input.message !== undefined) {
+        commitMessage = input.message.trim();
+      } else {
+        const commits = await this.git.getBranchCommitMessages(
+          plan.finalBranch,
+          plan.workBranch,
+        );
+        commitMessage = buildDefaultSquashCommitMessage(
+          plan.workBranch,
+          plan.finalBranch,
+          commits,
+        );
+      }
+    }
+
     const initialState: FlowState = {
       version: 1,
       pendingAction: plan.pendingAction,
       strategy: config.strategy,
       workBranch: plan.workBranch,
       originalBranch: currentBranch,
-      operation: 'MERGE',
+      operation: plan.operation,
+      ...(commitMessage ? { commitMessage } : {}),
       ...(plan.tagName ? { tagName: plan.tagName } : {}),
       snapshots,
       completedSteps: [],

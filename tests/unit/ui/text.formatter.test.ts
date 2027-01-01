@@ -150,5 +150,17 @@ describe('formatText', () => {
     );
     expect(sync).toContain('Current branch: release/1.2.0');
     expect(sync).toContain('Source branch: main');
+
+    const squashFinish = formatText({
+      status: 'SUCCESS',
+      exitCode: 0,
+      action: 'FEATURE_FINISH',
+      currentBranch: 'main',
+      deletedBranch: 'feature/auth',
+      message:
+        "Squashed and merged 'feature/auth' into 'main' and deleted local branch 'feature/auth'.",
+    });
+    expect(squashFinish).toContain('✔ Squashed and merged');
+    expect(squashFinish).toContain('Deleted branch: feature/auth');
   });
 });

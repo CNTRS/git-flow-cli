@@ -36,18 +36,31 @@ export class StepRunner {
       }
 
       if (step.type === 'MERGE') {
-        const currentBranch = await this.git.getCurrentBranch();
-        if (currentBranch !== step.targetBranch) {
+        const previousBranch = await this.git.getCurrentBranch();
+        if (previousBranch !== step.targetBranch) {
           await this.git.checkout(step.targetBranch);
         }
 
         const sourceRef = step.sourceBranch ?? initialState.workBranch;
-        const alreadyAncestor =
-          step.sourceBranch !== undefined &&
-          (await this.git.isAncestor(sourceRef, step.targetBranch));
 
-        if (!alreadyAncestor) {
-          const mergeResult = await this.git.mergeNoFf(sourceRef);
+        if (initialState.operation === 'SQUASH') {
+          const commitMessage =
+            initialState.commitMessage ??
+            `Squash merge branch '${sourceRef}' into '${step.targetBranch}'`;
+          let mergeResult;
+          try {
+            mergeResult = await this.git.mergeSquash(sourceRef, commitMessage);
+          } catch (error) {
+            if (
+              completedSteps.length === 0 &&
+              previousBranch &&
+              previousBranch !== step.targetBranch &&
+              !(await this.git.isSquashMergeInProgress())
+            ) {
+              await this.git.checkout(previousBranch);
+            }
+            throw error;
+          }
 
           if (mergeResult.status === 'CONFLICT') {
             const updatedState: FlowState = {
@@ -62,16 +75,57 @@ export class StepRunner {
               statePath,
               conflictedFiles: mergeResult.conflictedFiles,
               conflictTargetBranch: step.targetBranch,
-              ...(step.sourceBranch
-                ? { conflictSourceBranch: step.sourceBranch }
-                : {}),
             };
+          }
+        } else {
+          const alreadyAncestor =
+            step.sourceBranch !== undefined &&
+            (await this.git.isAncestor(sourceRef, step.targetBranch));
+
+          if (!alreadyAncestor) {
+            let mergeResult;
+            try {
+              mergeResult = await this.git.mergeNoFf(sourceRef);
+            } catch (error) {
+              if (
+                completedSteps.length === 0 &&
+                previousBranch &&
+                previousBranch !== step.targetBranch &&
+                !(await this.git.isMergeInProgress())
+              ) {
+                await this.git.checkout(previousBranch);
+              }
+              throw error;
+            }
+
+            if (mergeResult.status === 'CONFLICT') {
+              const updatedState: FlowState = {
+                ...initialState,
+                completedSteps,
+                remainingSteps,
+              };
+              const statePath = await this.stateRepo.save(updatedState);
+              return {
+                status: 'CONFLICT',
+                state: updatedState,
+                statePath,
+                conflictedFiles: mergeResult.conflictedFiles,
+                conflictTargetBranch: step.targetBranch,
+                ...(step.sourceBranch
+                  ? { conflictSourceBranch: step.sourceBranch }
+                  : {}),
+              };
+            }
           }
         }
       } else if (step.type === 'CREATE_TAG') {
         await this.git.createTag(step.tagName);
       } else if (step.type === 'DELETE_LOCAL_BRANCH') {
-        await this.git.deleteLocalBranch(step.branch);
+        if (initialState.operation === 'SQUASH') {
+          await this.git.deleteLocalBranch(step.branch, { force: true });
+        } else {
+          await this.git.deleteLocalBranch(step.branch);
+        }
       }
 
       remainingSteps.shift();

@@ -1,6 +1,11 @@
+import { access, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { execa } from 'execa';
-import type { GitPort, MergeResult } from '../../application/ports/git.port.js';
+import type {
+  BranchCommitMessage,
+  GitPort,
+  MergeResult,
+} from '../../application/ports/git.port.js';
 import { AppError } from '../../domain/errors.js';
 
 export class GitAdapter implements GitPort {
@@ -150,6 +155,21 @@ export class GitAdapter implements GitPort {
     return result.stdout.trim().length === 0;
   }
 
+  async hasStagedChanges(): Promise<boolean> {
+    const args = ['diff', '--cached', '--quiet'];
+    const result = await this.runGit(args);
+    if (result.exitCode === 0) {
+      return false;
+    }
+    if (result.exitCode === 1) {
+      return true;
+    }
+    throw new AppError(
+      'GIT_COMMAND_FAILED',
+      this.formatGitFailure(args, result.stderr, result.stdout),
+    );
+  }
+
   async getBranchCommit(branch: string): Promise<string> {
     await this.ensureValidBranchName(branch);
     const result = await this.runGit([
@@ -163,6 +183,43 @@ export class GitAdapter implements GitPort {
     return result.stdout.trim();
   }
 
+  async getBranchCommitMessages(
+    baseBranch: string,
+    headBranch: string,
+  ): Promise<BranchCommitMessage[]> {
+    await this.ensureValidBranchName(baseBranch);
+    await this.ensureValidBranchName(headBranch);
+    const args = [
+      'log',
+      '--no-merges',
+      '--reverse',
+      '--format=%s%x1f%b%x1e',
+      `${baseBranch}..${headBranch}`,
+    ];
+    const result = await this.runGit(args);
+    if (result.exitCode !== 0) {
+      throw new AppError(
+        'GIT_COMMAND_FAILED',
+        this.formatGitFailure(args, result.stderr, result.stdout),
+      );
+    }
+
+    return result.stdout
+      .split('\x1e')
+      .map((record) => record.trim())
+      .filter((record) => record.length > 0)
+      .map((record) => {
+        const separatorIdx = record.indexOf('\x1f');
+        if (separatorIdx === -1) {
+          return { subject: record.trim(), body: '' };
+        }
+        return {
+          subject: record.slice(0, separatorIdx).trim(),
+          body: record.slice(separatorIdx + 1).trim(),
+        };
+      });
+  }
+
   async isMergeInProgress(): Promise<boolean> {
     const result = await this.runGit([
       'rev-parse',
@@ -171,6 +228,16 @@ export class GitAdapter implements GitPort {
       'MERGE_HEAD',
     ]);
     return result.exitCode === 0;
+  }
+
+  async isSquashMergeInProgress(): Promise<boolean> {
+    const squashMsgPath = await this.getGitPath('SQUASH_MSG');
+    try {
+      await access(squashMsgPath);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async getConflictedFiles(): Promise<string[]> {
@@ -260,6 +327,53 @@ export class GitAdapter implements GitPort {
     );
   }
 
+  async mergeSquash(
+    sourceBranch: string,
+    commitMessage: string,
+  ): Promise<MergeResult> {
+    await this.ensureValidBranchName(sourceBranch);
+    const mergeArgs = ['merge', '--squash', sourceBranch];
+    const result = await this.runGit(mergeArgs);
+
+    if (result.exitCode !== 0) {
+      const [conflictedFiles, squashInProgress] = await Promise.all([
+        this.getConflictedFiles(),
+        this.isSquashMergeInProgress(),
+      ]);
+
+      if (conflictedFiles.length > 0 || squashInProgress) {
+        return { status: 'CONFLICT', conflictedFiles };
+      }
+
+      throw new AppError(
+        'GIT_COMMAND_FAILED',
+        this.formatGitFailure(mergeArgs, result.stderr, result.stdout),
+      );
+    }
+
+    if (!(await this.hasStagedChanges())) {
+      const squashMsgPath = await this.getGitPath('SQUASH_MSG');
+      await rm(squashMsgPath, { force: true });
+      return { status: 'MERGED' };
+    }
+
+    const commitArgs = ['commit', '-m', commitMessage];
+    const commitResult = await this.runGit(commitArgs);
+    if (commitResult.exitCode !== 0) {
+      await this.runGit(['reset', '--merge']);
+      throw new AppError(
+        'GIT_COMMAND_FAILED',
+        this.formatGitFailure(
+          commitArgs,
+          commitResult.stderr,
+          commitResult.stdout,
+        ),
+      );
+    }
+
+    return { status: 'MERGED' };
+  }
+
   async commitMerge(): Promise<void> {
     const result = await this.runGit(['commit', '--no-edit']);
     if (result.exitCode !== 0) {
@@ -274,6 +388,20 @@ export class GitAdapter implements GitPort {
     }
   }
 
+  async commitSquashMerge(commitMessage?: string): Promise<void> {
+    const args =
+      commitMessage !== undefined
+        ? ['commit', '-m', commitMessage]
+        : ['commit', '--no-edit'];
+    const result = await this.runGit(args);
+    if (result.exitCode !== 0) {
+      throw new AppError(
+        'GIT_COMMAND_FAILED',
+        this.formatGitFailure(args, result.stderr, result.stdout),
+      );
+    }
+  }
+
   async abortMerge(): Promise<void> {
     const result = await this.runGit(['merge', '--abort']);
     if (result.exitCode !== 0) {
@@ -284,6 +412,17 @@ export class GitAdapter implements GitPort {
           result.stderr,
           result.stdout,
         ),
+      );
+    }
+  }
+
+  async abortSquashMerge(): Promise<void> {
+    const args = ['reset', '--merge'];
+    const result = await this.runGit(args);
+    if (result.exitCode !== 0) {
+      throw new AppError(
+        'GIT_COMMAND_FAILED',
+        this.formatGitFailure(args, result.stderr, result.stdout),
       );
     }
   }

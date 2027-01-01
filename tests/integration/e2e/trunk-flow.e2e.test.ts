@@ -399,4 +399,185 @@ describe('gfc Trunk-Based E2E', () => {
     expect(aborted.exitCode).toBe(0);
     expect(aborted.json.action).toBe('ABORT');
   });
+
+  it('squashes single-commit, synced multi-commit, and init --squash default with --no-squash override', async () => {
+    const repo = await makeRepo();
+    const init = await runGfc(repo, [
+      'init',
+      '--strategy',
+      'trunk',
+      '--squash',
+      '--json',
+    ]);
+    expect(init.exitCode).toBe(0);
+    await runGit(repo, ['add', '.gfc.json']);
+    await runGit(repo, ['commit', '-m', 'Add trunk squash config']);
+
+    // 1. Single-commit branch + gfc sync -> preserves original single commit message linearly (1 parent)
+    await runGfc(repo, ['feature', 'start', 'single', '--json']);
+    await writeAndCommit(
+      repo,
+      'single.ts',
+      'export const single = 1;\n',
+      'feat(single): clean single commit\n\nBody preserved',
+    );
+    await runGit(repo, ['checkout', 'main']);
+    await writeAndCommit(repo, 'upstream.txt', 'up\n', 'chore: upstream');
+    await runGit(repo, ['checkout', 'feature/single']);
+
+    const synced = await runGfc(repo, ['sync', '--json']);
+    expect(synced.exitCode).toBe(0);
+
+    const mainCountBefore = Number(
+      await runGit(repo, ['rev-list', '--count', 'main']),
+    );
+    const finishSingle = await runGfc(repo, ['feature', 'finish', '--json']);
+    expect(finishSingle.exitCode).toBe(0);
+    expect(finishSingle.json.message).toContain('Squashed and merged');
+    expect(await runGit(repo, ['branch', '--list', 'feature/single'])).toBe('');
+    expect(Number(await runGit(repo, ['rev-list', '--count', 'main']))).toBe(
+      mainCountBefore + 1,
+    );
+    const singleParents = await runGit(repo, [
+      'rev-list',
+      '--parents',
+      '-n',
+      '1',
+      'HEAD',
+    ]);
+    expect(singleParents.split(' ')).toHaveLength(2);
+    expect(await runGit(repo, ['log', '-1', '--format=%B', 'main'])).toBe(
+      'feat(single): clean single commit\n\nBody preserved',
+    );
+
+    // 2. Multi-commit branch with explicit -m message
+    await runGfc(repo, ['feature', 'start', 'multi', '--json']);
+    await writeAndCommit(repo, 'm1.txt', '1\n', 'wip 1');
+    await writeAndCommit(repo, 'm2.txt', '2\n', 'wip 2');
+    const finishMulti = await runGfc(repo, [
+      'feature',
+      'finish',
+      '-m',
+      'feat(multi): collapsed feature',
+      '--json',
+    ]);
+    expect(finishMulti.exitCode).toBe(0);
+    expect(await runGit(repo, ['log', '-1', '--format=%B', 'main'])).toBe(
+      'feat(multi): collapsed feature',
+    );
+
+    // 3. Override squashOnFinish: true with --no-squash -> creates 2-parent merge commit
+    await runGfc(repo, ['feature', 'start', 'preserve-history', '--json']);
+    await writeAndCommit(repo, 'p1.txt', '1\n', 'feat: atomic 1');
+    const finishMerge = await runGfc(repo, [
+      'feature',
+      'finish',
+      '--no-squash',
+      '--json',
+    ]);
+    expect(finishMerge.exitCode).toBe(0);
+    expect(finishMerge.json.message).toContain(
+      "Merged 'feature/preserve-history'",
+    );
+    const mergeParents = await runGit(repo, [
+      'rev-list',
+      '--parents',
+      '-n',
+      '1',
+      'HEAD',
+    ]);
+    expect(mergeParents.split(' ')).toHaveLength(3);
+  });
+
+  it('recovers from squash conflicts via continue (preserving -m), abort, and blocks data loss after manual git reset HEAD', async () => {
+    const repo = await makeRepo();
+    await runGfc(repo, ['init', '--strategy', 'trunk', '--json']);
+    await runGit(repo, ['add', '.gfc.json']);
+    await runGit(repo, ['commit', '-m', 'Add config']);
+
+    // 1. Conflict with --squash -m -> status (not stale) -> resolve -> continue preserves -m
+    await runGfc(repo, ['feature', 'start', 'sq-conflict', '--json']);
+    await writeAndCommit(repo, 'file.txt', 'feature side\n', 'wip 1');
+    await writeAndCommit(repo, 'extra.txt', 'extra\n', 'wip 2');
+
+    await runGit(repo, ['checkout', 'main']);
+    await writeAndCommit(repo, 'file.txt', 'main side\n', 'Main edit');
+    await runGit(repo, ['checkout', 'feature/sq-conflict']);
+
+    const conflict = await runGfc(repo, [
+      'feature',
+      'finish',
+      '--squash',
+      '-m',
+      'feat: squashed after conflict',
+      '--json',
+    ]);
+    expect(conflict.exitCode).toBe(2);
+    expect(conflict.json).toMatchObject({
+      status: 'CONFLICT',
+      remainingSteps: [
+        'SQUASH:main',
+        'DELETE_LOCAL_BRANCH:feature/sq-conflict',
+      ],
+    });
+
+    const activeStatus = await runGfc(repo, ['status', '--json']);
+    expect(activeStatus.json.staleFlow).toBe(false);
+    expect(activeStatus.json.recommendedAction).toBe('gfc continue --json');
+
+    await writeFile(path.join(repo, 'file.txt'), 'resolved squash\n', 'utf8');
+    await runGit(repo, ['add', 'file.txt']);
+
+    const continued = await runGfc(repo, ['continue', '--json']);
+    expect(continued.exitCode).toBe(0);
+    expect(await runGit(repo, ['log', '-1', '--format=%B', 'main'])).toBe(
+      'feat: squashed after conflict',
+    );
+    expect(
+      await runGit(repo, ['branch', '--list', 'feature/sq-conflict']),
+    ).toBe('');
+
+    // 2. Manual `git reset HEAD && git checkout -- .` leaving orphan SQUASH_MSG -> STALE_FLOW_STATE protects branch!
+    await runGfc(repo, ['feature', 'start', 'sq-reset-guard', '--json']);
+    await writeAndCommit(repo, 'file.txt', 'guard feature\n', 'guard commit');
+    await runGit(repo, ['checkout', 'main']);
+    const mainShaBefore = await writeAndCommit(
+      repo,
+      'file.txt',
+      'guard main\n',
+      'guard main commit',
+    );
+    await runGit(repo, ['checkout', 'feature/sq-reset-guard']);
+
+    const guardConflict = await runGfc(repo, [
+      'feature',
+      'finish',
+      '--squash',
+      '--json',
+    ]);
+    expect(guardConflict.exitCode).toBe(2);
+
+    // User manually clears index & working tree without `git reset --merge`, leaving .git/SQUASH_MSG behind
+    await runGit(repo, ['reset', 'HEAD', 'file.txt']);
+    await runGit(repo, ['checkout', '--', 'file.txt']);
+
+    const staleStatus = await runGfc(repo, ['status', '--json']);
+    expect(staleStatus.json.staleFlow).toBe(true);
+    expect(staleStatus.json.recommendedAction).toBe('gfc abort --json');
+
+    const blockedContinue = await runGfc(repo, ['continue', '--json']);
+    expect(blockedContinue.exitCode).toBe(1);
+    expect(blockedContinue.json.errorCode).toBe('STALE_FLOW_STATE');
+    // Branch MUST still exist (no accidental git branch -D!)
+    expect(
+      await runGit(repo, ['branch', '--list', 'feature/sq-reset-guard']),
+    ).toContain('feature/sq-reset-guard');
+
+    const aborted = await runGfc(repo, ['abort', '--json']);
+    expect(aborted.exitCode).toBe(0);
+    expect(await runGit(repo, ['rev-parse', 'main'])).toBe(mainShaBefore);
+    expect(await runGit(repo, ['branch', '--show-current'])).toBe(
+      'feature/sq-reset-guard',
+    );
+  });
 });
