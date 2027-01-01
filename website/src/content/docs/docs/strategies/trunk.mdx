@@ -14,6 +14,8 @@ The `trunk` strategy implements **Trunk-Based Development**: a single long-lived
 
 ```bash
 gfc init --strategy trunk --json
+# Or enforce a 100% linear single-commit-per-branch trunk by default:
+gfc init --strategy trunk --squash --json
 ```
 
 ## Supported Workflows
@@ -26,6 +28,9 @@ gfc feature start search-index --json
 
 # Merges feature/search-index into main (--no-ff) and deletes feature/search-index
 gfc feature finish --json
+
+# Or squash all WIP commits into one semantic linear commit on main:
+gfc feature finish --squash -m "feat(search): add inverted index" --json
 ```
 
 **Step pipeline:** `MERGE(main)` → `DELETE_LOCAL_BRANCH(feature/search-index)`

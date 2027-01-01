@@ -17,6 +17,7 @@ gfc init
 
 # Non-interactive JSON mode
 gfc init --strategy oneflow --main main --json
+gfc init --strategy trunk --squash --json
 gfc init --strategy gitflow --main main --develop develop --keep-branches --json
 ```
 
@@ -35,6 +36,7 @@ gfc init --strategy gitflow --main main --develop develop --keep-branches --json
 | `prefixes.release` | Disallowed | Optional | Optional | Prefix for release branches (default `"release/"`). |
 | `versionTagPrefix` | Disallowed | Optional | Optional | Tag prefix for `release` and `hotfix` finishes (default `"v"`). |
 | `deleteBranchOnFinish` | Optional | Optional | Optional | Delete local work branch after `finish` (default `true`; override per run with `--keep`). |
+| `squashOnFinish` | Optional | Optional | Optional | Squash work branch commits into a single linear commit on `finish` (default `false`; override per run with `--squash` or `--no-squash`). In `gitflow`, applies to `feature` branches while `release` and `hotfix` always use `--no-ff` merges to preserve `main ↔ develop` ancestry. |
 
 ## Examples by Strategy
 
@@ -49,7 +51,8 @@ gfc init --strategy gitflow --main main --develop develop --keep-branches --json
     "feature": "feature/",
     "hotfix": "hotfix/"
   },
-  "deleteBranchOnFinish": true
+  "deleteBranchOnFinish": true,
+  "squashOnFinish": false
 }
 ```
 
@@ -67,7 +70,8 @@ gfc init --strategy gitflow --main main --develop develop --keep-branches --json
     "release": "release/"
   },
   "versionTagPrefix": "v",
-  "deleteBranchOnFinish": true
+  "deleteBranchOnFinish": true,
+  "squashOnFinish": false
 }
 ```
 
@@ -84,6 +88,7 @@ gfc init --strategy gitflow --main main --develop develop --keep-branches --json
     "release": "release/"
   },
   "versionTagPrefix": "v",
-  "deleteBranchOnFinish": true
+  "deleteBranchOnFinish": true,
+  "squashOnFinish": false
 }
 ```

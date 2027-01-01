@@ -27,6 +27,8 @@ gfc init --strategy oneflow --main main --json
 gfc feature start astro-website --json
 # commit changes...
 gfc feature finish --json
+# Or squash into a single linear commit on main:
+gfc feature finish --squash -m "feat(web): add Astro docs" --json
 ```
 
 **Step pipeline:** `MERGE(main)` → `DELETE_LOCAL_BRANCH(feature/astro-website)`
@@ -37,6 +39,8 @@ gfc feature finish --json
 gfc release start 0.2.0 --json
 # prepare changelog / version bump...
 gfc release finish --json
+# Or collapse version bump + changelog commits into a single tagged linear commit:
+gfc release finish --squash -m "chore(release): prepare v0.2.0" --json
 ```
 
 **Step pipeline:** `MERGE(main)` → `CREATE_TAG(v0.2.0)` → `DELETE_LOCAL_BRANCH(release/0.2.0)`

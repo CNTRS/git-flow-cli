@@ -7,9 +7,9 @@ description: How gfc compiles branching strategies into deterministic, resumable
 
 Strategies never invoke Git subprocesses directly. Instead, they validate repository context and emit an ordered array of atomic steps:
 
-- `MERGE` — Checks out the target branch and merges the work branch using `git merge --no-ff`.
-- `CREATE_TAG` — Creates a local version tag (`<versionTagPrefix><version>`) pointing to the newly merged commit.
-- `DELETE_LOCAL_BRANCH` — Deletes the local work branch once all upstream merges and tags succeed (omitted when `deleteBranchOnFinish: false` or `--keep` is passed).
+- `MERGE` (or `SQUASH` when `operation: "SQUASH"` is active) — Checks out the target branch and integrates the work branch via `git merge --no-ff` by default, or `git merge --squash` + single linear commit when `--squash` / `squashOnFinish: true` is active.
+- `CREATE_TAG` — Creates a local version tag (`<versionTagPrefix><version>`) pointing to the newly integrated commit.
+- `DELETE_LOCAL_BRANCH` — Deletes the local work branch once all upstream integrations and tags succeed (`git branch -d` for standard merges, `git branch -D` for squashed branches; omitted when `deleteBranchOnFinish: false` or `--keep` is passed).
 
 ## Strategy Comparison Matrix
 
