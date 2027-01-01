@@ -1,4 +1,4 @@
-import { mkdir, realpath, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { AppError } from '../../../src/domain/errors.js';
@@ -336,5 +336,189 @@ describe('GitAdapter (integration)', () => {
       code: 'GIT_COMMAND_FAILED',
     });
     expect(await git.getCurrentBranch()).toBe('feature/team');
+  });
+
+  it('collects non-merge commit messages in chronological order ignoring sync merges', async () => {
+    const repo = await makeRepo();
+    const git = new GitAdapter(repo);
+
+    await git.createAndCheckoutBranch('feature/commits', 'main');
+    await writeAndCommit(
+      repo,
+      'a.txt',
+      '1\n',
+      'feat(a): first step\n\nDetailed body line 1\nDetailed body line 2',
+    );
+
+    // Advance main and merge main into feature/commits (simulating gfc sync)
+    await git.checkout('main');
+    await writeAndCommit(repo, 'main.txt', 'upstream\n', 'chore: upstream');
+    await git.checkout('feature/commits');
+    await git.mergeNoFf('main');
+
+    await writeAndCommit(repo, 'b.txt', '2\n', 'test(a): cover edge case');
+
+    const commits = await git.getBranchCommitMessages(
+      'main',
+      'feature/commits',
+    );
+    expect(commits).toEqual([
+      {
+        subject: 'feat(a): first step',
+        body: 'Detailed body line 1\nDetailed body line 2',
+      },
+      {
+        subject: 'test(a): cover edge case',
+        body: '',
+      },
+    ]);
+  });
+
+  it('performs clean mergeSquash collapsing multiple commits into one single-parent commit', async () => {
+    const repo = await makeRepo();
+    const git = new GitAdapter(repo);
+    const baseCount = Number(
+      await runGit(repo, ['rev-list', '--count', 'main']),
+    );
+
+    await git.createAndCheckoutBranch('feature/squash-clean', 'main');
+    await writeAndCommit(repo, 'one.txt', '1\n', 'wip 1');
+    await writeAndCommit(repo, 'two.txt', '2\n', 'wip 2');
+    await git.checkout('main');
+
+    const result = await git.mergeSquash(
+      'feature/squash-clean',
+      'feat: add one and two',
+    );
+    expect(result).toEqual({ status: 'MERGED' });
+    expect(await git.isSquashMergeInProgress()).toBe(false);
+    expect(await git.isMergeInProgress()).toBe(false);
+    expect(await git.hasStagedChanges()).toBe(false);
+    expect(await git.isWorkingTreeClean()).toBe(true);
+
+    const newCount = Number(
+      await runGit(repo, ['rev-list', '--count', 'main']),
+    );
+    expect(newCount).toBe(baseCount + 1);
+    expect(await runGit(repo, ['log', '-1', '--format=%B', 'main'])).toBe(
+      'feat: add one and two',
+    );
+  });
+
+  it('handles zero-commit and commit+revert branches cleanly in mergeSquash without leaving SQUASH_MSG', async () => {
+    const repo = await makeRepo();
+    const git = new GitAdapter(repo);
+    const initialSha = await git.getBranchCommit('main');
+
+    // 1. Branch with 0 commits ahead of main
+    await git.createAndCheckoutBranch('feature/empty', 'main');
+    await git.checkout('main');
+    expect(await git.mergeSquash('feature/empty', 'feat: empty')).toEqual({
+      status: 'MERGED',
+    });
+    expect(await git.isSquashMergeInProgress()).toBe(false);
+    expect(await git.getBranchCommit('main')).toBe(initialSha);
+
+    // 2. Branch with commit + revert resulting in empty net diff
+    await git.createAndCheckoutBranch('feature/revert', 'main');
+    await writeAndCommit(repo, 'file.txt', 'changed\n', 'temp edit');
+    await writeAndCommit(repo, 'file.txt', 'initial\n', 'revert edit');
+    await git.checkout('main');
+
+    expect(await git.mergeSquash('feature/revert', 'feat: reverted')).toEqual({
+      status: 'MERGED',
+    });
+    expect(await git.isSquashMergeInProgress()).toBe(false);
+    expect(await git.hasStagedChanges()).toBe(false);
+    expect(await git.isWorkingTreeClean()).toBe(true);
+  });
+
+  it('rolls back staged index and SQUASH_MSG via reset --merge when a Git commit hook rejects mergeSquash', async () => {
+    const repo = await makeRepo();
+    const git = new GitAdapter(repo);
+
+    await git.createAndCheckoutBranch('feature/hook-fail', 'main');
+    await writeAndCommit(repo, 'hook.txt', 'payload\n', 'wip');
+    await git.checkout('main');
+
+    const hookPath = path.join(repo, '.git', 'hooks', 'commit-msg');
+    await writeFile(
+      hookPath,
+      '#!/usr/bin/env sh\necho "commitlint rejected message" >&2\nexit 1\n',
+      'utf8',
+    );
+    await chmod(hookPath, 0o755);
+
+    await expect(
+      git.mergeSquash('feature/hook-fail', 'bad message'),
+    ).rejects.toMatchObject({
+      code: 'GIT_COMMAND_FAILED',
+    });
+
+    expect(await git.isSquashMergeInProgress()).toBe(false);
+    expect(await git.hasStagedChanges()).toBe(false);
+    expect(await git.isWorkingTreeClean()).toBe(true);
+  });
+
+  it('detects squash conflicts (including inside git worktree), aborts with reset --merge, and commits resolved squash', async () => {
+    const repo = await makeRepo();
+    const git = new GitAdapter(repo);
+
+    await git.createAndCheckoutBranch('feature/squash-conflict', 'main');
+    await writeAndCommit(repo, 'file.txt', 'feature side\n', 'feature edit');
+    await git.checkout('main');
+    await writeAndCommit(repo, 'file.txt', 'main side\n', 'main edit');
+
+    const attempt1 = await git.mergeSquash(
+      'feature/squash-conflict',
+      'feat: resolve conflict',
+    );
+    expect(attempt1).toEqual({
+      status: 'CONFLICT',
+      conflictedFiles: ['file.txt'],
+    });
+    expect(await git.isSquashMergeInProgress()).toBe(true);
+    expect(await git.isMergeInProgress()).toBe(false);
+
+    // Abort via git reset --merge clears conflict and SQUASH_MSG
+    await git.abortSquashMerge();
+    expect(await git.isSquashMergeInProgress()).toBe(false);
+    expect(await git.getConflictedFiles()).toEqual([]);
+    expect(await git.isWorkingTreeClean()).toBe(true);
+
+    // Verify worktree isolation for SQUASH_MSG detection too
+    const wtParent = await makeDir();
+    const wtDir = path.join(wtParent, 'wt-squash');
+    await runGit(repo, [
+      'worktree',
+      'add',
+      '-b',
+      'hotfix/wt-target',
+      wtDir,
+      'main',
+    ]);
+    try {
+      const wtGit = new GitAdapter(wtDir);
+      const wtConflict = await wtGit.mergeSquash(
+        'feature/squash-conflict',
+        'fix: wt squash',
+      );
+      expect(wtConflict.status).toBe('CONFLICT');
+      expect(await wtGit.isSquashMergeInProgress()).toBe(true);
+      expect(await git.isSquashMergeInProgress()).toBe(false);
+
+      await writeFile(path.join(wtDir, 'file.txt'), 'resolved wt\n', 'utf8');
+      await runGit(wtDir, ['add', 'file.txt']);
+      expect(await wtGit.hasStagedChanges()).toBe(true);
+
+      await wtGit.commitSquashMerge('fix: wt squash committed');
+      expect(await wtGit.isSquashMergeInProgress()).toBe(false);
+      expect(await wtGit.isWorkingTreeClean()).toBe(true);
+      expect(await runGit(wtDir, ['log', '-1', '--format=%B'])).toBe(
+        'fix: wt squash committed',
+      );
+    } finally {
+      await runGit(repo, ['worktree', 'remove', '--force', wtDir]);
+    }
   });
 });
