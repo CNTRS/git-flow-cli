@@ -43,7 +43,17 @@ export class StatusUseCase {
       return false;
     }
 
-    if (await this.git.isMergeInProgress()) {
+    if (pendingFlow.operation === 'SQUASH') {
+      if (await this.git.isSquashMergeInProgress()) {
+        const [conflictedFiles, staged] = await Promise.all([
+          this.git.getConflictedFiles(),
+          this.git.hasStagedChanges(),
+        ]);
+        if (conflictedFiles.length > 0 || staged) {
+          return false;
+        }
+      }
+    } else if (await this.git.isMergeInProgress()) {
       return false;
     }
 

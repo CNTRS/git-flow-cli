@@ -25,7 +25,9 @@ export function buildConflictResponse(
 ): ConflictResponse {
   const detail = conflictSourceBranch
     ? `syncing '${conflictSourceBranch}' into '${conflictTargetBranch}'`
-    : `merging into '${conflictTargetBranch}'`;
+    : state.operation === 'SQUASH'
+      ? `squashing into '${conflictTargetBranch}'`
+      : `merging into '${conflictTargetBranch}'`;
 
   return {
     status: 'CONFLICT',
@@ -61,8 +63,10 @@ export function buildFinishSuccessResponse(
     };
   }
 
+  const verb =
+    result.state.operation === 'SQUASH' ? 'Squashed and merged' : 'Merged';
   const parts = [
-    `Merged '${result.state.workBranch}' into '${result.currentBranch}'`,
+    `${verb} '${result.state.workBranch}' into '${result.currentBranch}'`,
   ];
   if (result.createdTag) {
     parts.push(`created tag '${result.createdTag}'`);
