@@ -103,8 +103,12 @@ export class StatusUseCase {
         ? {
             action: pendingFlow.pendingAction,
             workBranch: pendingFlow.workBranch,
-            completedSteps: pendingFlow.completedSteps.map(formatFlowStep),
-            remainingSteps: pendingFlow.remainingSteps.map(formatFlowStep),
+            completedSteps: pendingFlow.completedSteps.map((step) =>
+              formatFlowStep(step, pendingFlow.operation),
+            ),
+            remainingSteps: pendingFlow.remainingSteps.map((step) =>
+              formatFlowStep(step, pendingFlow.operation),
+            ),
           }
         : null,
       staleFlow,

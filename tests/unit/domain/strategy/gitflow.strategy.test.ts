@@ -14,6 +14,7 @@ const baseConfig: GitflowConfig = {
   },
   versionTagPrefix: 'v',
   deleteBranchOnFinish: true,
+  squashOnFinish: false,
 };
 
 describe('GitflowStrategy', () => {
@@ -56,6 +57,7 @@ describe('GitflowStrategy', () => {
       workBranch: 'feature/login',
       targetBranches: ['develop'],
       finalBranch: 'develop',
+      operation: 'MERGE',
       steps: [
         { type: 'MERGE', targetBranch: 'develop' },
         { type: 'DELETE_LOCAL_BRANCH', branch: 'feature/login' },
@@ -75,6 +77,7 @@ describe('GitflowStrategy', () => {
       workBranch: 'release/2.1.0',
       targetBranches: ['main', 'develop'],
       finalBranch: 'develop',
+      operation: 'MERGE',
       tagName: 'rel-2.1.0',
       steps: [
         { type: 'MERGE', targetBranch: 'main' },
@@ -92,6 +95,7 @@ describe('GitflowStrategy', () => {
       workBranch: 'hotfix/1.2.1',
       targetBranches: ['main', 'develop'],
       finalBranch: 'develop',
+      operation: 'MERGE',
       tagName: 'rel-1.2.1',
       steps: [
         { type: 'MERGE', targetBranch: 'main' },
@@ -109,6 +113,47 @@ describe('GitflowStrategy', () => {
       { type: 'CREATE_TAG', tagName: 'v1.0.0' },
       { type: 'MERGE', targetBranch: 'develop' },
     ]);
+  });
+
+  it('supports squash on feature but preserves MERGE on release/hotfix and rejects explicit --squash', () => {
+    const squashStrategy = new GitflowStrategy({
+      ...baseConfig,
+      squashOnFinish: true,
+    });
+
+    expect(
+      squashStrategy.planFinish('feature', 'feature/login').operation,
+    ).toBe('SQUASH');
+    expect(
+      squashStrategy.planFinish('feature', 'feature/login', { squash: false })
+        .operation,
+    ).toBe('MERGE');
+
+    // Default squashOnFinish: true is ignored on release and hotfix to preserve main <-> develop merge-base
+    expect(
+      squashStrategy.planFinish('release', 'release/1.0.0').operation,
+    ).toBe('MERGE');
+    expect(squashStrategy.planFinish('hotfix', 'hotfix/1.0.1').operation).toBe(
+      'MERGE',
+    );
+
+    // Explicit --squash on release or hotfix fails fast with UNSUPPORTED_WORK_TYPE
+    expect(() =>
+      squashStrategy.planFinish('release', 'release/1.0.0', { squash: true }),
+    ).toThrowError(
+      expect.objectContaining({
+        code: 'UNSUPPORTED_WORK_TYPE',
+        recommendedAction: 'gfc release finish --json',
+      }),
+    );
+    expect(() =>
+      squashStrategy.planFinish('hotfix', 'hotfix/1.0.1', { squash: true }),
+    ).toThrowError(
+      expect.objectContaining({
+        code: 'UNSUPPORTED_WORK_TYPE',
+        recommendedAction: 'gfc hotfix finish --json',
+      }),
+    );
   });
 
   it('throws BRANCH_TYPE_MISMATCH with recommendedAction on mismatch', () => {

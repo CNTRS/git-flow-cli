@@ -37,6 +37,7 @@ export const FlowStateSchema = z.strictObject({
   originalBranch: z.string().min(1),
   sourceBranch: z.string().min(1).optional(),
   operation: FlowOperationSchema.default('MERGE'),
+  commitMessage: z.string().min(1).optional(),
   tagName: z.string().min(1).optional(),
   snapshots: z.record(z.string().min(1), z.string().min(1)),
   completedSteps: z.array(FlowStepSchema),
@@ -45,12 +46,17 @@ export const FlowStateSchema = z.strictObject({
 export type FlowState = z.infer<typeof FlowStateSchema>;
 export type FlowStateInput = z.input<typeof FlowStateSchema>;
 
-export function formatFlowStep(step: FlowStep): string {
+export function formatFlowStep(
+  step: FlowStep,
+  operation: FlowOperation = 'MERGE',
+): string {
   switch (step.type) {
-    case 'MERGE':
+    case 'MERGE': {
+      const verb = operation === 'SQUASH' ? 'SQUASH' : 'MERGE';
       return step.sourceBranch
-        ? `MERGE:${step.sourceBranch}->${step.targetBranch}`
-        : `MERGE:${step.targetBranch}`;
+        ? `${verb}:${step.sourceBranch}->${step.targetBranch}`
+        : `${verb}:${step.targetBranch}`;
+    }
     case 'CREATE_TAG':
       return `CREATE_TAG:${step.tagName}`;
     case 'DELETE_LOCAL_BRANCH':

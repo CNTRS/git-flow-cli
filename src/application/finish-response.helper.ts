@@ -33,8 +33,12 @@ export function buildConflictResponse(
     action: state.pendingAction,
     pendingStateFile,
     conflictedFiles,
-    completedSteps: state.completedSteps.map(formatFlowStep),
-    remainingSteps: state.remainingSteps.map(formatFlowStep),
+    completedSteps: state.completedSteps.map((step) =>
+      formatFlowStep(step, state.operation),
+    ),
+    remainingSteps: state.remainingSteps.map((step) =>
+      formatFlowStep(step, state.operation),
+    ),
     message: `Merge conflicts detected while ${detail}. Resolve conflicts, stage files, and run 'gfc continue --json'.`,
     recommendedAction: 'gfc continue --json',
   };

@@ -66,6 +66,7 @@ describe('ConfigRepository (integration)', () => {
       },
       versionTagPrefix: 'v',
       deleteBranchOnFinish: true,
+      squashOnFinish: false,
     });
 
     const entries = await readdir(repo);

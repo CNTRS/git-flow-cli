@@ -26,6 +26,7 @@ export const TrunkConfigSchema = z.strictObject({
     hotfix: 'hotfix/',
   }),
   deleteBranchOnFinish: z.boolean().default(true),
+  squashOnFinish: z.boolean().default(false),
 });
 
 export const GitflowConfigSchema = z.strictObject({
@@ -40,6 +41,7 @@ export const GitflowConfigSchema = z.strictObject({
   }),
   versionTagPrefix: z.string().default('v'),
   deleteBranchOnFinish: z.boolean().default(true),
+  squashOnFinish: z.boolean().default(false),
 });
 
 export const OneflowConfigSchema = z.strictObject({
@@ -53,6 +55,7 @@ export const OneflowConfigSchema = z.strictObject({
   }),
   versionTagPrefix: z.string().default('v'),
   deleteBranchOnFinish: z.boolean().default(true),
+  squashOnFinish: z.boolean().default(false),
 });
 
 export const ConfigSchema = z.discriminatedUnion('strategy', [

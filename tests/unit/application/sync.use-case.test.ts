@@ -24,6 +24,7 @@ const gitflowConfig: GfcConfig = {
   },
   versionTagPrefix: 'v',
   deleteBranchOnFinish: true,
+  squashOnFinish: false,
 };
 
 function createStubs(overrides: {
