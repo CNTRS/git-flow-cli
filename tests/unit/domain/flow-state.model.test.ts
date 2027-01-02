@@ -148,4 +148,30 @@ describe('FlowStateSchema', () => {
       'MERGE:main->release/1.2.0',
     );
   });
+
+  it('parses optional pauseReason values and rejects invalid ones', () => {
+    const baseState = {
+      version: 1 as const,
+      pendingAction: 'FEATURE_FINISH' as const,
+      strategy: 'oneflow' as const,
+      workBranch: 'feature/auth',
+      originalBranch: 'feature/auth',
+      snapshots: { main: 'abc123' },
+      completedSteps: [],
+      remainingSteps: [],
+    };
+
+    expect(FlowStateSchema.parse(baseState).pauseReason).toBeUndefined();
+    expect(
+      FlowStateSchema.parse({ ...baseState, pauseReason: 'CONFLICT' })
+        .pauseReason,
+    ).toBe('CONFLICT');
+    expect(
+      FlowStateSchema.parse({ ...baseState, pauseReason: 'ERROR' }).pauseReason,
+    ).toBe('ERROR');
+    expect(
+      FlowStateSchema.safeParse({ ...baseState, pauseReason: 'UNKNOWN' })
+        .success,
+    ).toBe(false);
+  });
 });

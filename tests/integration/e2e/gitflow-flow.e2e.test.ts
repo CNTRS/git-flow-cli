@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { execa } from 'execa';
 import { afterEach, describe, expect, it } from 'bun:test';
 import {
+  createTempDir,
   createTempRepo,
   removeTempDir,
   runGit,
@@ -338,5 +339,41 @@ describe('gfc Gitflow E2E', () => {
     expect(await runGit(repo, ['log', '--format=%s', 'main'])).toContain(
       'feat(checkout): add cart and pay',
     );
+  });
+
+  it('finishes release and deletes local branch even when upstream tracking ref is behind', async () => {
+    const repo = await makeGitflowRepo();
+    const remoteDir = await createTempDir('gfc-bare-');
+    tempDirs.push(remoteDir);
+    await runGit(remoteDir, ['init', '--bare']);
+    await runGit(repo, ['remote', 'add', 'origin', remoteDir]);
+    await runGit(repo, ['push', '-u', 'origin', 'main', 'develop']);
+
+    await runGfc(repo, ['release', 'start', '1.0.0', '--json']);
+    await writeAndCommit(repo, 'notes.txt', 'v1.0.0\n', 'Release notes');
+    await runGit(repo, ['push', '-u', 'origin', 'release/1.0.0']);
+    const tipSha = await writeAndCommit(
+      repo,
+      'bump.txt',
+      '1.0.0\n',
+      'Final local bump',
+    );
+
+    const finish = await runGfc(repo, ['release', 'finish', '--json']);
+    expect(finish.exitCode).toBe(0);
+    expect(finish.json).toMatchObject({
+      status: 'SUCCESS',
+      action: 'RELEASE_FINISH',
+      currentBranch: 'develop',
+      createdTag: 'v1.0.0',
+      deletedBranch: 'release/1.0.0',
+    });
+    expect(await runGit(repo, ['tag', '--list', 'v1.0.0'])).toBe('v1.0.0');
+    expect(await runGit(repo, ['branch', '--list', 'release/1.0.0'])).toBe('');
+    expect(
+      await runGit(repo, ['show-ref', 'refs/remotes/origin/release/1.0.0']),
+    ).toContain('refs/remotes/origin/release/1.0.0');
+    await runGit(repo, ['merge-base', '--is-ancestor', tipSha, 'main']);
+    await runGit(repo, ['merge-base', '--is-ancestor', tipSha, 'develop']);
   });
 });
