@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { execa } from 'execa';
 import { afterEach, describe, expect, it } from 'bun:test';
 import {
+  createTempDir,
   createTempRepo,
   removeTempDir,
   runGit,
@@ -218,5 +219,68 @@ describe('gfc Oneflow E2E', () => {
     expect(zeroCommitRelease.exitCode).toBe(0);
     expect(zeroCommitRelease.json.createdTag).toBe('v1.1.1');
     expect(await runGit(repo, ['rev-parse', 'v1.1.1'])).toBe(mainSha);
+  });
+
+  it('deletes local feature branch even when upstream tracking ref is behind local commits', async () => {
+    const repo = await makeOneflowRepo();
+    const remoteDir = await createTempDir('gfc-bare-');
+    tempDirs.push(remoteDir);
+    await runGit(remoteDir, ['init', '--bare']);
+    await runGit(repo, ['remote', 'add', 'origin', remoteDir]);
+    await runGit(repo, ['push', '-u', 'origin', 'main']);
+
+    await runGfc(repo, ['feature', 'start', 'stale-upstream', '--json']);
+    await writeAndCommit(repo, 'a.txt', 'first\n', 'First feature commit');
+    await runGit(repo, ['push', '-u', 'origin', 'feature/stale-upstream']);
+    const secondSha = await writeAndCommit(
+      repo,
+      'b.txt',
+      'second\n',
+      'Second local commit without push',
+    );
+
+    const finish = await runGfc(repo, ['feature', 'finish', '--json']);
+    expect(finish.exitCode).toBe(0);
+    expect(finish.json).toMatchObject({
+      status: 'SUCCESS',
+      action: 'FEATURE_FINISH',
+      currentBranch: 'main',
+      deletedBranch: 'feature/stale-upstream',
+    });
+    expect(
+      await runGit(repo, ['branch', '--list', 'feature/stale-upstream']),
+    ).toBe('');
+    expect(
+      await runGit(repo, [
+        'show-ref',
+        'refs/remotes/origin/feature/stale-upstream',
+      ]),
+    ).toContain('refs/remotes/origin/feature/stale-upstream');
+    await runGit(repo, ['merge-base', '--is-ancestor', secondSha, 'main']);
+  });
+
+  it('fails pre-flight when release tag already exists without mutating main or leaving gfc-state', async () => {
+    const repo = await makeOneflowRepo();
+    const mainShaBefore = await runGit(repo, ['rev-parse', 'main']);
+    await runGit(repo, ['tag', 'v1.0.0']);
+
+    await runGfc(repo, ['release', 'start', '1.0.0', '--json']);
+    await writeAndCommit(repo, 'version.txt', '1.0.0\n', 'Bump version');
+
+    const finish = await runGfc(repo, ['release', 'finish', '--json']);
+    expect(finish.exitCode).toBe(1);
+    expect(finish.json).toMatchObject({
+      status: 'ERROR',
+      exitCode: 1,
+      errorCode: 'GIT_COMMAND_FAILED',
+    });
+    expect(finish.json.message).toContain('v1.0.0');
+    expect(await runGit(repo, ['rev-parse', 'main'])).toBe(mainShaBefore);
+    expect(await runGit(repo, ['branch', '--show-current'])).toBe(
+      'release/1.0.0',
+    );
+
+    const status = await runGfc(repo, ['status', '--json']);
+    expect(status.json.pendingFlow).toBeNull();
   });
 });

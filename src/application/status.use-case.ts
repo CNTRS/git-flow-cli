@@ -38,6 +38,10 @@ export class StatusUseCase {
   ) {}
 
   private async isStaleFlow(pendingFlow: FlowState): Promise<boolean> {
+    if (pendingFlow.pauseReason === 'ERROR') {
+      return false;
+    }
+
     const nextStep = pendingFlow.remainingSteps[0];
     if (nextStep?.type !== 'MERGE') {
       return false;

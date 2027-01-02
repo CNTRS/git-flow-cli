@@ -162,6 +162,7 @@ Pensada desde el inicio para flujos multi-paso (como `release finish` o `hotfix 
   "workBranch": "hotfix/1.2.1",
   "originalBranch": "hotfix/1.2.1",
   "operation": "MERGE",
+  "pauseReason": "CONFLICT",
   "tagName": "v1.2.1",
   "snapshots": {
     "main": "a1b2c3d4e5f6...",
@@ -178,7 +179,7 @@ Pensada desde el inicio para flujos multi-paso (como `release finish` o `hotfix 
 }
 ```
 
-_(El campo `operation` soporta `"MERGE"` y `"SQUASH"` —con `commitMessage` opcional persistido para conservar `-m` o el mensaje por defecto tras conflictos—, y queda preparado para `"REBASE"` en futuras iteraciones)._
+_(El campo `operation` soporta `"MERGE"` y `"SQUASH"` —con `commitMessage` opcional persistido para conservar `-m` o el mensaje por defecto tras conflictos—, y queda preparado para `"REBASE"` en futuras iteraciones. El campo opcional `pauseReason` distingue pausas por conflicto (`"CONFLICT"`, comportamiento por defecto si falta) de fallos inesperados post-mutación (`"ERROR"`), permitiendo reintentar desde `remainingSteps[0]` con `gfc continue` o revertir con `gfc abort` sin emitir falsos `STALE_FLOW_STATE`. Antes de borrar la rama local en `DELETE_LOCAL_BRANCH`, `StepRunner` verifica ancestría (`git merge-base --is-ancestor`) contra todas las ramas destino integradas en flujos `MERGE` y ejecuta `git branch -D`, evitando fallos cuando un upstream de tracking local-first queda por detrás.)_
 
 ### Semántica de `gfc abort` (Rollback Completo)
 

@@ -36,10 +36,11 @@ export class ContinueUseCase {
       );
     }
 
-    let nextState: FlowState = state;
+    const { pauseReason, ...baseState } = state;
+    let nextState: FlowState = baseState;
     const currentStep = state.remainingSteps[0];
 
-    if (currentStep?.type === 'MERGE') {
+    if (pauseReason !== 'ERROR' && currentStep?.type === 'MERGE') {
       if (state.operation === 'SQUASH') {
         const squashInProgress = await this.git.isSquashMergeInProgress();
 
@@ -127,9 +128,9 @@ export class ContinueUseCase {
       }
 
       nextState = {
-        ...state,
-        completedSteps: [...state.completedSteps, currentStep],
-        remainingSteps: state.remainingSteps.slice(1),
+        ...baseState,
+        completedSteps: [...baseState.completedSteps, currentStep],
+        remainingSteps: baseState.remainingSteps.slice(1),
       };
     }
 

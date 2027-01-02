@@ -88,6 +88,13 @@ export class FinishWorkUseCase {
       snapshots[targetBranch] = await this.git.getBranchCommit(targetBranch);
     }
 
+    if (plan.tagName && (await this.git.tagExists(plan.tagName))) {
+      throw new AppError(
+        'GIT_COMMAND_FAILED',
+        `Tag '${plan.tagName}' already exists.`,
+      );
+    }
+
     let commitMessage: string | undefined;
     if (plan.operation === 'SQUASH') {
       if (input.message !== undefined) {
